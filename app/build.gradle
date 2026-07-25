@@ -15,8 +15,8 @@ android {
         applicationId "com.skysam.hchirinos.myfinances"
         minSdkVersion 29
         targetSdkVersion 36
-        versionCode 36
-        versionName "16.1"
+        versionCode 37
+        versionName "16.2"
 
         buildConfigField "String", "DOLARVZLA_API_KEY", "\"${props.getProperty("DOLARVZLA_API_KEY", "")}\""
 
