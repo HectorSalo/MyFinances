@@ -24,3 +24,9 @@ interface DolarApiVeService {
     @GET("v1/dolares/paralelo")
     fun getParalelo(): Call<DolarApiParaleloResponse>
 }
+
+// rates.dolarvzla.com — CDN público, sin API key
+interface DolarVzlaRatesService {
+    @GET("bcv/current.json")
+    fun getCurrentBcvRate(): Call<DolarVzlaExchangeRateResponse>
+}

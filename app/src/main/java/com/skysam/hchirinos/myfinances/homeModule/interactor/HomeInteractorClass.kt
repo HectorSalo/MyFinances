@@ -34,39 +34,54 @@ class HomeInteractorClass(private val homePresenter: HomePresenter, val context:
     override fun obtenerCotizacionWeb() {
         getStatusNotification()
 
-        // 1) BCV + EURO (api.dolarvzla)
-        RetrofitClientDolarVzla.service.getExchangeRate()
+        // 1) BCV + EURO — CDN público rates.dolarvzla.com
+        RetrofitClientDolarVzlaRates.service.getCurrentBcvRate()
             .enqueue(object : Callback<DolarVzlaExchangeRateResponse> {
 
                 override fun onResponse(
                     call: Call<DolarVzlaExchangeRateResponse>,
                     response: Response<DolarVzlaExchangeRateResponse>
                 ) {
-                    Log.i("Rates", "DolarVzla code=${response.code()} ok=${response.isSuccessful}")
+                    Log.i("Rates", "DolarVzlaRates code=${response.code()} ok=${response.isSuccessful}")
 
                     if (!response.isSuccessful) {
                         val err = try { response.errorBody()?.string() } catch (e: Exception) { "errorBody-exception=$e" }
-                        Log.e("Rates", "DolarVzla errorBody=$err")
+                        Log.e("Rates", "DolarVzlaRates errorBody=$err → fallbackAll")
                         fallbackAll()
                         return
                     }
 
                     val body = response.body()
-                    Log.i("Rates", "DolarVzla body=$body")
 
                     if (body == null) {
-                        Log.e("Rates", "DolarVzla body == null (posible parse/converter)")
+                        Log.e("Rates", "DolarVzlaRates body == null → fallbackAll")
                         fallbackAll()
                         return
                     }
 
-                    val bcvCurrent = body.current.usd.toFloat()
-                    val bcvPrev = body.previous.usd.toFloat()
-                    val eurCurrent = body.current.eur.toFloat()
-                    val eurPrev = body.previous.eur.toFloat()
+                    val currentUsd = body.current.usd
+                    val previousUsd = body.previous.usd
+                    val currentEur = body.current.eur
+                    val previousEur = body.previous.eur
+
+                    Log.i(
+                        "Rates",
+                        "DolarVzlaRates currentUsd=$currentUsd previousUsd=$previousUsd" +
+                            " currentEur=$currentEur previousEur=$previousEur date=${body.current.date}"
+                    )
+
+                    if (!isValidRate(currentUsd) || !isValidRate(currentEur)) {
+                        Log.e("Rates", "DolarVzlaRates tasa inválida currentUsd=$currentUsd currentEur=$currentEur → fallbackAll")
+                        fallbackAll()
+                        return
+                    }
+
+                    val bcvCurrent = currentUsd.toFloat()
+                    val bcvPrev = previousUsd.toFloat()
+                    val eurCurrent = currentEur.toFloat()
+                    val eurPrev = previousEur.toFloat()
                     val dateBcv = body.current.date
 
-                    // Guardar Euro actual YA (y opcionalmente BCV aquí si quieres)
                     SharedPreferencesBD.saveCotizacionEuro(context, eurCurrent)
 
                     // 2) Paralelo (ve.dolarapi)
@@ -139,11 +154,15 @@ class HomeInteractorClass(private val homePresenter: HomePresenter, val context:
                 }
 
                 override fun onFailure(call: Call<DolarVzlaExchangeRateResponse>, t: Throwable) {
-                    Log.e("Rates", "DolarVzla onFailure", t)
+                    Log.e("Rates", "DolarVzlaRates onFailure", t)
                     fallbackAll()
                 }
             })
     }
+
+    private fun isValidRate(value: Double): Boolean =
+        value > 0.0 && !value.isNaN() && !value.isInfinite()
+
     private fun fallbackAll() {
         val bcv = SharedPreferencesBD.getCotizacion(context)
         val paralelo = SharedPreferencesBD.getCotizacionParalelo(context)

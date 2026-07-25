@@ -42,3 +42,13 @@ object RetrofitClientDolarApiVe {
 
     val service: DolarApiVeService = retrofit.create(DolarApiVeService::class.java)
 }
+
+// CDN público de DolarVZLA para tasas BCV — sin autenticación, sin x-dolarvzla-key
+object RetrofitClientDolarVzlaRates {
+    private val retrofit = Retrofit.Builder()
+        .baseUrl("https://rates.dolarvzla.com/")
+        .addConverterFactory(GsonConverterFactory.create())
+        .build()
+
+    val service: DolarVzlaRatesService = retrofit.create(DolarVzlaRatesService::class.java)
+}
