@@ -34,116 +34,168 @@ class HomeInteractorClass(private val homePresenter: HomePresenter, val context:
     override fun obtenerCotizacionWeb() {
         getStatusNotification()
 
-        // 1) BCV + EURO (api.dolarvzla)
-        RetrofitClientDolarVzla.service.getExchangeRate()
-            .enqueue(object : Callback<DolarVzlaExchangeRateResponse> {
+        val bcvOld      = SharedPreferencesBD.getCotizacion(context)
+        val paraleloOld = SharedPreferencesBD.getCotizacionParalelo(context)
+        val euroOld     = SharedPreferencesBD.getCotizacionEuro(context)
 
-                override fun onResponse(
-                    call: Call<DolarVzlaExchangeRateResponse>,
-                    response: Response<DolarVzlaExchangeRateResponse>
-                ) {
-                    Log.i("Rates", "DolarVzla code=${response.code()} ok=${response.isSuccessful}")
+        launch {
+            val dollarsResult: DollarsResult
+            val euroResult: EuroResult
 
-                    if (!response.isSuccessful) {
-                        val err = try { response.errorBody()?.string() } catch (e: Exception) { "errorBody-exception=$e" }
-                        Log.e("Rates", "DolarVzla errorBody=$err")
-                        fallbackAll()
-                        return
-                    }
+            supervisorScope {
+                val dDeferred = async { fetchDollars() }
+                val eDeferred = async { fetchEuro() }
+                dollarsResult = dDeferred.await()
+                euroResult    = eDeferred.await()
+            }
 
-                    val body = response.body()
-                    Log.i("Rates", "DolarVzla body=$body")
+            if (dollarsResult is DollarsResult.Fail && euroResult is EuroResult.Fail) {
+                Log.e("Rates", "Rates ambas consultas fallaron → fallbackAll")
+                fallbackAll()
+                return@launch
+            }
 
-                    if (body == null) {
-                        Log.e("Rates", "DolarVzla body == null (posible parse/converter)")
-                        fallbackAll()
-                        return
-                    }
+            val bcvCurrent: Float
+            val paraleloCurrent: Float
+            val dateBcv: String
+            val dateParalelo: String
+            val dollarSource: String
 
-                    val bcvCurrent = body.current.usd.toFloat()
-                    val bcvPrev = body.previous.usd.toFloat()
-                    val eurCurrent = body.current.eur.toFloat()
-                    val eurPrev = body.previous.eur.toFloat()
-                    val dateBcv = body.current.date
-
-                    // Guardar Euro actual YA (y opcionalmente BCV aquí si quieres)
-                    SharedPreferencesBD.saveCotizacionEuro(context, eurCurrent)
-
-                    // 2) Paralelo (ve.dolarapi)
-                    val paraleloOld = SharedPreferencesBD.getCotizacionParalelo(context)
-
-                    RetrofitClientDolarApiVe.service.getParalelo()
-                        .enqueue(object : Callback<DolarApiParaleloResponse> {
-
-                            override fun onResponse(
-                                call: Call<DolarApiParaleloResponse>,
-                                response: Response<DolarApiParaleloResponse>
-                            ) {
-                                val pBody = response.body()
-                                Log.i("Rates", "Paralelo code=${response.code()} ok=${response.isSuccessful}")
-                                Log.i("Rates", "Paralelo body=$pBody")
-
-                                // --- Caso 1: Paralelo OK ---
-                                if (response.isSuccessful && pBody != null) {
-                                    val paraleloCurrent = pBody.promedio.toFloat()
-                                    val dateParalelo = pBody.fechaActualizacion
-
-                                    homePresenter.valorCotizacionWebOk(
-                                        bcvCurrent, bcvPrev,
-                                        paraleloCurrent, paraleloOld,
-                                        eurCurrent, eurPrev,
-                                        dateBcv,
-                                        dateParalelo
-                                    )
-
-                                    // Guardar SIEMPRE nuevos (BCV + Paralelo + Euro)
-                                    homePresenter.guardarCotizacionShared(bcvCurrent, paraleloCurrent, eurCurrent)
-                                    return
-                                }
-
-                                // --- Caso 2: Paralelo falla => parcial con paralelo guardado ---
-                                val err = try { response.errorBody()?.string() } catch (e: Exception) { "errorBody-exception=$e" }
-                                Log.e("Rates", "Paralelo errorBody=$err")
-
-                                val paraleloSaved = paraleloOld
-
-                                homePresenter.valorCotizacionWebOk(
-                                    bcvCurrent, bcvPrev,
-                                    paraleloSaved, paraleloOld, // delta 0
-                                    eurCurrent, eurPrev,
-                                    dateBcv,
-                                    "" // sin fecha del paralelo
-                                )
-
-                                // Guardar BCV + paralelo (guardado) + Euro (actual)
-                                homePresenter.guardarCotizacionShared(bcvCurrent, paraleloSaved, eurCurrent)
-                            }
-
-                            override fun onFailure(call: Call<DolarApiParaleloResponse>, t: Throwable) {
-                                Log.e("Rates", "Paralelo onFailure", t)
-
-                                // Parcial: BCV/EUR de red + Paralelo desde prefs
-                                val paraleloSaved = paraleloOld
-
-                                homePresenter.valorCotizacionWebOk(
-                                    bcvCurrent, bcvPrev,
-                                    paraleloSaved, paraleloOld,
-                                    eurCurrent, eurPrev,
-                                    dateBcv,
-                                    ""
-                                )
-
-                                homePresenter.guardarCotizacionShared(bcvCurrent, paraleloSaved, eurCurrent)
-                            }
-                        })
+            when (dollarsResult) {
+                is DollarsResult.Ok -> {
+                    bcvCurrent      = dollarsResult.bcv
+                    paraleloCurrent = dollarsResult.paralelo
+                    dateBcv         = dollarsResult.dateBcv
+                    dateParalelo    = dollarsResult.dateParalelo
+                    dollarSource    = "network"
                 }
-
-                override fun onFailure(call: Call<DolarVzlaExchangeRateResponse>, t: Throwable) {
-                    Log.e("Rates", "DolarVzla onFailure", t)
-                    fallbackAll()
+                is DollarsResult.Fail -> {
+                    bcvCurrent      = bcvOld
+                    paraleloCurrent = paraleloOld
+                    dateBcv         = ""
+                    dateParalelo    = ""
+                    dollarSource    = "cache"
                 }
-            })
+            }
+
+            val euroCurrent: Float
+            val euroSource: String
+
+            when (euroResult) {
+                is EuroResult.Ok   -> { euroCurrent = euroResult.euro; euroSource = "network" }
+                is EuroResult.Fail -> { euroCurrent = euroOld;         euroSource = "cache"   }
+            }
+
+            Log.i(
+                "Rates",
+                "Rates resolved official=$bcvCurrent parallel=$paraleloCurrent euro=$euroCurrent" +
+                " | officialSource=$dollarSource parallelSource=$dollarSource euroSource=$euroSource"
+            )
+
+            // Si la tasa vino de red su "prev" es el valor guardado (muestra delta real).
+            // Si vino de caché prev == current (evita delta falso).
+            val bcvPrev      = if (dollarsResult is DollarsResult.Ok) bcvOld      else bcvCurrent
+            val paraleloPrev = if (dollarsResult is DollarsResult.Ok) paraleloOld else paraleloCurrent
+            val euroPrev     = if (euroResult    is EuroResult.Ok)    euroOld      else euroCurrent
+
+            homePresenter.valorCotizacionWebOk(
+                bcvCurrent, bcvPrev,
+                paraleloCurrent, paraleloPrev,
+                euroCurrent, euroPrev,
+                dateBcv,
+                dateParalelo
+            )
+            homePresenter.guardarCotizacionShared(bcvCurrent, paraleloCurrent, euroCurrent)
+        }
     }
+
+    private suspend fun fetchDollars(): DollarsResult = withContext(Dispatchers.IO) {
+        try {
+            val response = RetrofitClientDolarApiVe.service.getDolares().execute()
+            Log.i("Rates", "DolarAPI dollars code=${response.code()} ok=${response.isSuccessful}")
+
+            if (!response.isSuccessful) {
+                val err = try { response.errorBody()?.string() } catch (e: Exception) { "errorBody-exception=$e" }
+                Log.e("Rates", "DolarAPI dollars errorBody=$err")
+                return@withContext DollarsResult.Fail
+            }
+
+            val rates = response.body()
+            if (rates.isNullOrEmpty()) {
+                Log.e("Rates", "DolarAPI dollars body null o vacío")
+                return@withContext DollarsResult.Fail
+            }
+
+            Log.i("Rates", "DolarAPI dollars elementos=${rates.size} fuentes=${rates.mapNotNull { it.fuente }}")
+
+            val officialEntry = rates.firstOrNull {
+                it.moneda?.trim().equals("USD", ignoreCase = true) &&
+                    it.fuente?.trim().equals("oficial", ignoreCase = true)
+            }
+            val parallelEntry = rates.firstOrNull {
+                it.moneda?.trim().equals("USD", ignoreCase = true) &&
+                    it.fuente?.trim().equals("paralelo", ignoreCase = true)
+            }
+
+            val officialValue = officialEntry?.promedio
+            val parallelValue = parallelEntry?.promedio
+
+            if (!isValidRate(officialValue) || !isValidRate(parallelValue)) {
+                Log.e("Rates", "DolarAPI dollars tasa inválida official=$officialValue parallel=$parallelValue")
+                return@withContext DollarsResult.Fail
+            }
+
+            DollarsResult.Ok(
+                bcv          = officialValue!!.toFloat(),
+                paralelo     = parallelValue!!.toFloat(),
+                dateBcv      = officialEntry?.fechaActualizacion ?: "",
+                dateParalelo = parallelEntry?.fechaActualizacion ?: ""
+            )
+        } catch (e: Exception) {
+            Log.e("Rates", "DolarAPI dollars excepción: ${e.message}")
+            DollarsResult.Fail
+        }
+    }
+
+    private suspend fun fetchEuro(): EuroResult = withContext(Dispatchers.IO) {
+        try {
+            val response = RetrofitClientDolarApiVe.service.getEuroOficial().execute()
+            Log.i("Rates", "DolarAPI euro code=${response.code()} ok=${response.isSuccessful}")
+
+            if (!response.isSuccessful) {
+                val err = try { response.errorBody()?.string() } catch (e: Exception) { "errorBody-exception=$e" }
+                Log.e("Rates", "DolarAPI euro errorBody=$err")
+                return@withContext EuroResult.Fail
+            }
+
+            val entry = response.body()
+            if (entry == null) {
+                Log.e("Rates", "DolarAPI euro body null")
+                return@withContext EuroResult.Fail
+            }
+
+            val isEuroOfficial = entry.moneda?.trim().equals("EUR", ignoreCase = true) &&
+                entry.fuente?.trim().equals("oficial", ignoreCase = true)
+
+            if (!isEuroOfficial) {
+                Log.e("Rates", "DolarAPI euro contrato inválido moneda=${entry.moneda} fuente=${entry.fuente}")
+                return@withContext EuroResult.Fail
+            }
+
+            if (!isValidRate(entry.promedio)) {
+                Log.e("Rates", "DolarAPI euro promedio inválido: ${entry.promedio}")
+                return@withContext EuroResult.Fail
+            }
+
+            EuroResult.Ok(entry.promedio!!.toFloat())
+        } catch (e: Exception) {
+            Log.e("Rates", "DolarAPI euro excepción: ${e.message}")
+            EuroResult.Fail
+        }
+    }
+
+    private fun isValidRate(value: Double?): Boolean =
+        value != null && value > 0.0 && !value.isNaN() && !value.isInfinite()
     private fun fallbackAll() {
         val bcv = SharedPreferencesBD.getCotizacion(context)
         val paralelo = SharedPreferencesBD.getCotizacionParalelo(context)
@@ -488,4 +540,19 @@ class HomeInteractorClass(private val homePresenter: HomePresenter, val context:
                 }
     }
 
+}
+
+private sealed class DollarsResult {
+    data class Ok(
+        val bcv: Float,
+        val paralelo: Float,
+        val dateBcv: String,
+        val dateParalelo: String
+    ) : DollarsResult()
+    object Fail : DollarsResult()
+}
+
+private sealed class EuroResult {
+    data class Ok(val euro: Float) : EuroResult()
+    object Fail : EuroResult()
 }

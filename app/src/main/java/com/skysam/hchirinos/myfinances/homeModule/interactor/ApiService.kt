@@ -21,6 +21,9 @@ interface DolarVzlaService {
 }
 
 interface DolarApiVeService {
-    @GET("v1/dolares/paralelo")
-    fun getParalelo(): Call<DolarApiParaleloResponse>
+    @GET("v1/dolares")
+    fun getDolares(): Call<List<CurrencyRateDto>>
+
+    @GET("v1/euros/oficial")
+    fun getEuroOficial(): Call<CurrencyRateDto>
 }
