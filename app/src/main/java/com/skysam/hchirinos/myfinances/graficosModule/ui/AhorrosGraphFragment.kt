@@ -18,6 +18,7 @@ import com.github.mikephil.charting.data.BarEntry
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
 import com.skysam.hchirinos.myfinances.R
 import com.skysam.hchirinos.myfinances.common.utils.ClassesCommon
+import com.skysam.hchirinos.myfinances.common.utils.YearsUtils
 import com.skysam.hchirinos.myfinances.databinding.FragmentAhorrosGraphBinding
 import com.skysam.hchirinos.myfinances.graficosModule.presenter.AhorrosGraphPresenter
 import com.skysam.hchirinos.myfinances.graficosModule.presenter.AhorrosGraphPresenterClass
@@ -70,11 +71,11 @@ class AhorrosGraphFragment : Fragment(), AhorrosGraphView {
         yearSelected = calendar[Calendar.YEAR]
         monthCurrent = calendar[Calendar.MONTH]
 
-        val listaYears = listOf(*resources.getStringArray(R.array.years))
+        val listaYears = YearsUtils.getYears()
         val adapterYears = ArrayAdapter(requireContext(), R.layout.layout_spinner, listaYears)
         binding.spYear.adapter = adapterYears
 
-        binding.spYear.setSelection(yearSelected - 2020)
+        binding.spYear.setSelection(YearsUtils.getPosition(listaYears, yearSelected))
 
         binding.spYear.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p0: AdapterView<*>?, p1: View?, position: Int, p3: Long) {
@@ -91,7 +92,7 @@ class AhorrosGraphFragment : Fragment(), AhorrosGraphView {
                 montoNoviembre = 0f
                 montoDiciembre = 0f
                 binding.progressBar.visibility = View.VISIBLE
-                yearSelected = 2020 + position
+                yearSelected = YearsUtils.getYear(listaYears, position, yearSelected)
                 val yearCurrent = calendar[Calendar.YEAR]
                 monthCurrent = if (yearCurrent == yearSelected) calendar[Calendar.MONTH] else 11
                 ahorrosGraphPresenter.getMes(yearSelected, 0)

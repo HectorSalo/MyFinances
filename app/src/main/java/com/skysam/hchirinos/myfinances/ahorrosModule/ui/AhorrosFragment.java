@@ -43,6 +43,7 @@ import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.skysam.hchirinos.myfinances.R;
 import com.skysam.hchirinos.myfinances.common.model.firebase.Auth;
 import com.skysam.hchirinos.myfinances.common.utils.Constants;
+import com.skysam.hchirinos.myfinances.common.utils.YearsUtils;
 import com.skysam.hchirinos.myfinances.common.model.constructores.AhorrosConstructor;
 import com.skysam.hchirinos.myfinances.homeModule.ui.HomeActivity;
 
@@ -128,13 +129,13 @@ public class AhorrosFragment extends Fragment {
         ArrayAdapter<String> adapterMeses = new ArrayAdapter<>(getContext(), R.layout.layout_spinner, listaMeses);
         spinnerMes.setAdapter(adapterMeses);
 
-        List<String> listaYear = Arrays.asList(getResources().getStringArray(R.array.years));
+        List<String> listaYear = YearsUtils.getYears();
         ArrayAdapter<String> adapterYear = new ArrayAdapter<>(getContext(), R.layout.layout_spinner, listaYear);
         spinnerYear.setAdapter(adapterYear);
 
         fragmentCreado = true;
 
-        spinnerYear.setSelection(yearSelected - 2020);
+        spinnerYear.setSelection(YearsUtils.getPosition(listaYear, yearSelected));
 
         spinnerMes.setSelection(mesSelected);
         spinnerMes.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -154,7 +155,7 @@ public class AhorrosFragment extends Fragment {
         spinnerYear.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> adapterView, View view, int position, long l) {
-                yearSelected = 2020 + position;
+                yearSelected = YearsUtils.getYear(listaYear, position, yearSelected);
                 if (!fragmentCreado) {
                     cargarAhorros();
                 }

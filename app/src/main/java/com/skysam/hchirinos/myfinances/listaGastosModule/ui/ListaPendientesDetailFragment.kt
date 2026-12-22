@@ -84,6 +84,10 @@ class ListaPendientesDetailFragment : Fragment(){
         binding.extendedFab.setOnClickListener {
             crearItem()
         }
+
+        requireActivity().supportFragmentManager.setFragmentResultListener(CrearEditarItemDialog.RESULTADO_GUARDADO, viewLifecycleOwner) { _, _ ->
+            if (idLista != null) cargarLista()
+        }
     }
 
     private fun setupRecyclerView(recyclerView: RecyclerView) {
@@ -95,12 +99,13 @@ class ListaPendientesDetailFragment : Fragment(){
 
     private fun cargarLista() {
         if (_binding != null) {
-            items = ArrayList()
             binding.progressBar.visibility = View.VISIBLE
             val reference = db.collection(Constants.BD_LISTA_GASTOS).document(Auth.uidCurrentUser()).collection(idLista!!)
 
             reference.orderBy(Constants.BD_FECHA_INGRESO, Query.Direction.ASCENDING)
                     .get().addOnSuccessListener { result ->
+                        if (_binding == null) return@addOnSuccessListener
+                        val nuevos = ArrayList<ItemGastosConstructor>()
                         for (document in result) {
                             val item = ItemGastosConstructor()
 
@@ -111,8 +116,9 @@ class ListaPendientesDetailFragment : Fragment(){
                             item.fechaIngreso = document.getDate(Constants.BD_FECHA_INGRESO)
                             item.fechaAproximada = document.getDate(Constants.BD_FECHA_APROXIMADA)
 
-                            items.add(item)
+                            nuevos.add(item)
                         }
+                        items = nuevos
                         adapter.updateList(items)
 
                         binding.progressBar.visibility = View.GONE
@@ -126,6 +132,7 @@ class ListaPendientesDetailFragment : Fragment(){
                         }
                     }
                     .addOnFailureListener {
+                        if (_binding == null) return@addOnFailureListener
                         Toast.makeText(context, getString(R.string.error_cargar_data), Toast.LENGTH_SHORT).show()
                         binding.progressBar.visibility = View.GONE
                     }
@@ -134,7 +141,7 @@ class ListaPendientesDetailFragment : Fragment(){
     }
 
     private fun crearItem() {
-        val crearItemDialog = CrearEditarItemDialog(adapter, idLista!!, true, items, null, twoPane)
+        val crearItemDialog = CrearEditarItemDialog.newInstance(idLista!!, null, twoPane)
         crearItemDialog.show(requireActivity().supportFragmentManager, idLista.toString())
     }
 

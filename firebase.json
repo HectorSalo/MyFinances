@@ -1,0 +1,10 @@
+{
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "eliminacion-cuenta",
+      "runtime": "nodejs24",
+      "ignore": ["node_modules", ".git", "test", "*.log", "README.md"]
+    }
+  ]
+}

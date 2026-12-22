@@ -1,0 +1,9 @@
+rules_version = '2';
+// Solo para el emulador: nunca desplegar. El SDK de administración no evalúa reglas.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{ruta=**} {
+      allow read, write: if false;
+    }
+  }
+}

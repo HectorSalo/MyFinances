@@ -20,6 +20,7 @@ import com.github.mikephil.charting.data.BarDataSet
 import com.github.mikephil.charting.data.BarEntry
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
 import com.skysam.hchirinos.myfinances.R
+import com.skysam.hchirinos.myfinances.common.utils.YearsUtils
 import com.skysam.hchirinos.myfinances.databinding.FragmentTotalesGraphBinding
 import com.skysam.hchirinos.myfinances.graficosModule.presenter.TotalesGraphPresenter
 import com.skysam.hchirinos.myfinances.graficosModule.presenter.TotalesGraphPresenterClass
@@ -67,13 +68,13 @@ class TotalesGraphFragment : Fragment(), TotalesGraphView {
         val adapterMeses = ArrayAdapter(requireContext(), R.layout.layout_spinner, listaMeses)
         binding.spMes.adapter = adapterMeses
 
-        val listaYears = listOf(*resources.getStringArray(R.array.years))
+        val listaYears = YearsUtils.getYears()
         val adapterYears = ArrayAdapter(requireContext(), R.layout.layout_spinner, listaYears)
         binding.spYear.adapter = adapterYears
 
         binding.spMes.setSelection(mesSelected)
 
-        binding.spYear.setSelection(yearSelected - 2020)
+        binding.spYear.setSelection(YearsUtils.getPosition(listaYears, yearSelected))
 
         binding.spMes.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p0: AdapterView<*>?, p1: View?, position: Int, p3: Long) {
@@ -87,7 +88,7 @@ class TotalesGraphFragment : Fragment(), TotalesGraphView {
 
         binding.spYear.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p0: AdapterView<*>?, p1: View?, position: Int, p3: Long) {
-                yearSelected = 2020 + position
+                yearSelected = YearsUtils.getYear(listaYears, position, yearSelected)
                 totalesGraphPresenter.getIngresos(yearSelected, mesSelected)
             }
             override fun onNothingSelected(p0: AdapterView<*>?) {

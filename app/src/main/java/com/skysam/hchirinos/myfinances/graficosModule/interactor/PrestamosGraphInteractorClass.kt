@@ -1,7 +1,5 @@
 package com.skysam.hchirinos.myfinances.graficosModule.interactor
 
-import android.util.Log
-import androidx.constraintlayout.widget.Constraints
 import com.skysam.hchirinos.myfinances.common.MyFinancesApp
 import com.skysam.hchirinos.myfinances.common.model.SharedPreferencesBD
 import com.skysam.hchirinos.myfinances.common.model.firebase.FirebaseFirestore
@@ -17,7 +15,6 @@ class PrestamosGraphInteractorClass(private val prestamosGraphPresenter: Prestam
                     if (task.isSuccessful) {
                         var montototal = 0.0
                         for (document in task.result!!) {
-                            Log.d(Constraints.TAG, document.id + " => " + document.data)
                             val montoDetal = document.getDouble(Constants.BD_MONTO)!!
                             val dolar = document.getBoolean(Constants.BD_DOLAR)!!
                             montototal = if (dolar) {

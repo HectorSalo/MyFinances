@@ -34,9 +34,17 @@ class RatesHistoryBottomSheet: BottomSheetDialogFragment() {
     private var toIso: String? = null
 
     private var initialCache: ArrayList<RateHistoryUi> = arrayListOf()
+    private var listaMostrada: List<RateHistoryUi> = emptyList()
 
     companion object {
         private const val ARG_CACHE = "arg_cache"
+        private const val KEY_FROM = "from_iso"
+        private const val KEY_TO = "to_iso"
+        private const val KEY_FROM_LABEL = "from_label"
+        private const val KEY_TO_LABEL = "to_label"
+        private const val KEY_LIST = "list"
+        private const val KEY_STATUS = "status"
+        private const val KEY_STATUS_VISIBLE = "status_visible"
 
         fun newInstance(cache: ArrayList<RateHistoryUi> = arrayListOf()): RatesHistoryBottomSheet {
             return RatesHistoryBottomSheet().apply {
@@ -96,12 +104,17 @@ class RatesHistoryBottomSheet: BottomSheetDialogFragment() {
         binding.ibClose.setOnClickListener { dismissAllowingStateLoss() }
 
         // Render instantáneo con cache
-        if (initialCache.isNotEmpty()) {
+        if (savedInstanceState != null) {
+            restaurar(savedInstanceState)
+        } else if (initialCache.isNotEmpty()) {
             hideStatus()
-            adapter.submit(initialCache)
+            mostrarLista(initialCache)
         } else {
             showStatus("Sin datos. Selecciona un rango para consultar.")
         }
+
+        restaurarSelector(isFrom = true)
+        restaurarSelector(isFrom = false)
 
         binding.btnFrom.setOnClickListener { pickDate(isFrom = true) }
         binding.btnTo.setOnClickListener { pickDate(isFrom = false) }
@@ -133,11 +146,38 @@ class RatesHistoryBottomSheet: BottomSheetDialogFragment() {
 
         if (list.isEmpty()) {
             showStatus("Sin registro en las fechas seleccionadas.")
-            adapter.submit(emptyList())
+            mostrarLista(emptyList())
         } else {
             hideStatus()
-            adapter.submit(list)
+            mostrarLista(list)
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val binding = _binding ?: return
+        outState.putString(KEY_FROM, fromIso)
+        outState.putString(KEY_TO, toIso)
+        outState.putCharSequence(KEY_FROM_LABEL, binding.btnFrom.text)
+        outState.putCharSequence(KEY_TO_LABEL, binding.btnTo.text)
+        outState.putParcelableArrayList(KEY_LIST, ArrayList(listaMostrada).toParcelableList())
+        outState.putCharSequence(KEY_STATUS, binding.tvStatus.text)
+        outState.putBoolean(KEY_STATUS_VISIBLE, binding.tvStatus.visibility == View.VISIBLE)
+    }
+
+    private fun restaurar(state: Bundle) {
+        fromIso = state.getString(KEY_FROM)
+        toIso = state.getString(KEY_TO)
+        state.getCharSequence(KEY_FROM_LABEL)?.let { binding.btnFrom.text = it }
+        state.getCharSequence(KEY_TO_LABEL)?.let { binding.btnTo.text = it }
+        mostrarLista(state.getParcelableArrayList<Bundle>(KEY_LIST)?.fromParcelableList() ?: arrayListOf())
+        binding.tvStatus.text = state.getCharSequence(KEY_STATUS) ?: ""
+        binding.tvStatus.visibility = if (state.getBoolean(KEY_STATUS_VISIBLE)) View.VISIBLE else View.GONE
+    }
+
+    private fun mostrarLista(list: List<RateHistoryUi>) {
+        listaMostrada = list
+        adapter.submit(list)
     }
 
     fun renderError(message: String) {
@@ -159,6 +199,24 @@ class RatesHistoryBottomSheet: BottomSheetDialogFragment() {
             .setTitleText(if (isFrom) "Selecciona Desde" else "Selecciona Hasta")
             .build()
 
+        escucharSelector(picker, isFrom)
+
+        picker.show(parentFragmentManager, tagSelector(isFrom))
+    }
+
+    private fun tagSelector(isFrom: Boolean) = if (isFrom) "date_from" else "date_to"
+
+    private fun restaurarSelector(isFrom: Boolean) {
+        @Suppress("UNCHECKED_CAST")
+        val picker = parentFragmentManager.findFragmentByTag(tagSelector(isFrom))
+                as? com.google.android.material.datepicker.MaterialDatePicker<Long> ?: return
+        picker.clearOnPositiveButtonClickListeners()
+        escucharSelector(picker, isFrom)
+    }
+
+    private fun escucharSelector(
+        picker: com.google.android.material.datepicker.MaterialDatePicker<Long>, isFrom: Boolean
+    ) {
         picker.addOnPositiveButtonClickListener { selectionUtcMillis ->
             val (iso, label) = formatDate(selectionUtcMillis)
             if (isFrom) {
@@ -169,8 +227,6 @@ class RatesHistoryBottomSheet: BottomSheetDialogFragment() {
                 binding.btnTo.text = label
             }
         }
-
-        picker.show(parentFragmentManager, if (isFrom) "date_from" else "date_to")
     }
 
     /**

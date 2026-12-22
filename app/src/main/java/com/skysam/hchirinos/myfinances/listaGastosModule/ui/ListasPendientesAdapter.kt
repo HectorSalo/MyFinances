@@ -124,7 +124,8 @@ class ListasPendientesAdapter(private var listas: ArrayList<ListasConstructor>, 
                 .setItems(R.array.opciones_list_gasto) { _, i ->
                     when (i) {
                         0 -> {
-                            val editarListaDialog = CrearEditarListaDialog(twoPane, false, listas, position, this)
+                            val lista = listas[position]
+                            val editarListaDialog = CrearEditarListaDialog.newInstance(twoPane, lista.idLista, lista.nombreLista, lista.imagen)
                             editarListaDialog.show(parentActivity.supportFragmentManager, nombre)
                         }
                         1 -> eliminarItem(position)
@@ -185,7 +186,6 @@ class ListasPendientesAdapter(private var listas: ArrayList<ListasConstructor>, 
                 .addOnCompleteListener { task ->
                     if (task.isSuccessful) {
                         for (document in task.result!!) {
-                            Log.d(ContentValues.TAG, document.id + " => " + document.data)
                             db.collection(Constants.BD_LISTA_GASTOS).document(Auth.uidCurrentUser())
                                 .collection(id).document(document.id)
                                     .delete()

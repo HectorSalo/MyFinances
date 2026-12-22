@@ -1,5 +1,6 @@
 package com.skysam.hchirinos.myfinances.inicioSesionModule.ui;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -20,6 +21,7 @@ import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.AuthResult;
 import com.google.firebase.auth.FirebaseAuth;
 import com.skysam.hchirinos.myfinances.R;
+import com.skysam.hchirinos.myfinances.common.utils.InsetsUtils;
 import com.skysam.hchirinos.myfinances.homeModule.ui.HomeActivity;
 import com.skysam.hchirinos.myfinances.inicioSesionModule.presenter.RegistrarPresenter;
 import com.skysam.hchirinos.myfinances.inicioSesionModule.presenter.RegistrarPresenterClass;
@@ -30,11 +32,22 @@ public class RegistrarActivity extends AppCompatActivity implements RegistrarVie
     private TextInputLayout etEmailLayout, etPassLayout, etPassRepetirLayout;
     private ProgressBar progressBar;
     private RegistrarPresenter registrarPresenter;
+    private AlertDialog dialogoSalir;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_registrar);
+        InsetsUtils.aplicar(this, null, true, true);
+
+        OnBackPressedCallback callback = new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                confirmarSalir();
+            }
+        };
+
+        getOnBackPressedDispatcher().addCallback(this, callback);
 
         registrarPresenter = new RegistrarPresenterClass(this);
 
@@ -56,17 +69,25 @@ public class RegistrarActivity extends AppCompatActivity implements RegistrarVie
         });
     }
 
-    @Override
-    public void onBackPressed() {
+    private void confirmarSalir() {
+        if (dialogoSalir != null && dialogoSalir.isShowing()) return;
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setTitle("Confirmar");
         builder.setMessage("¿Desea salir? Se perderá la información ingresada.");
-        builder.setPositiveButton("Salir", new DialogInterface.OnClickListener() {
+        dialogoSalir = builder.setPositiveButton("Salir", new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
                 finish();
             }
         }).setNegativeButton("Cancelar", null).show();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (dialogoSalir != null) {
+            dialogoSalir.dismiss();
+        }
+        super.onDestroy();
     }
 
 

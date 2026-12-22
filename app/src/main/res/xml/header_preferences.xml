@@ -22,6 +22,12 @@
             app:icon="@drawable/ic_cerrar_sesion_24"
             app:key="cerrar_sesion_header"
             app:title="@string/cerrar_sesion" />
+
+        <Preference
+            app:icon="@drawable/ic_eliminar_cuenta_24"
+            app:key="eliminar_cuenta"
+            app:summary="@string/eliminar_cuenta_resumen"
+            app:title="@string/eliminar_cuenta" />
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/acerca">

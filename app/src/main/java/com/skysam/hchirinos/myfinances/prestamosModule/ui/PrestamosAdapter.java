@@ -230,7 +230,7 @@ public class PrestamosAdapter extends RecyclerView.Adapter<PrestamosAdapter.View
                     .addOnFailureListener(new OnFailureListener() {
                         @Override
                         public void onFailure(@NonNull Exception e) {
-                            Log.w(TAG, "Error updating document", e);
+                            Log.w(TAG, "Error updating document: " + e.getClass().getSimpleName());
                             if (finalJ > mes) {
                                 Toast.makeText(context, context.getString(R.string.process_succes), Toast.LENGTH_SHORT).show();
                                 listaPrestamos.get(position).setMonto(montoNuevo);

@@ -1,7 +1,9 @@
 package com.skysam.hchirinos.myfinances.bolsadecaracas.presentation.activity
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
@@ -16,7 +18,9 @@ class BolsaDeCaracasActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // El tema Compose es siempre claro: iconos oscuros también en modo noche
+        val barras = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = barras, navigationBarStyle = barras)
 
         setContent {
             val vm: BolsaDeCaracasViewModel = hiltViewModel()

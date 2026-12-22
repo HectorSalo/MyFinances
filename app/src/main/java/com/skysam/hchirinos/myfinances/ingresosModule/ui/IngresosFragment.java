@@ -38,6 +38,7 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.skysam.hchirinos.myfinances.R;
 import com.skysam.hchirinos.myfinances.common.model.firebase.Auth;
 import com.skysam.hchirinos.myfinances.common.utils.Constants;
+import com.skysam.hchirinos.myfinances.common.utils.YearsUtils;
 import com.skysam.hchirinos.myfinances.homeModule.ui.HomeActivity;
 import com.skysam.hchirinos.myfinances.common.model.constructores.IngresosGastosConstructor;
 import com.skysam.hchirinos.myfinances.ingresosModule.presenter.IngresosPresenter;
@@ -129,11 +130,11 @@ public class IngresosFragment extends Fragment implements IngresosView {
         ArrayAdapter<String> adapterMeses = new ArrayAdapter<>(getContext(), R.layout.layout_spinner, listaMeses);
         spinnerMes.setAdapter(adapterMeses);
 
-        List<String> listaYear = Arrays.asList(getResources().getStringArray(R.array.years));
+        List<String> listaYear = YearsUtils.getYears();
         ArrayAdapter<String> adapterYears = new ArrayAdapter<>(getContext(), R.layout.layout_spinner, listaYear);
         spinnerYear.setAdapter(adapterYears);
 
-        spinnerYear.setSelection(yearSelected - 2020);
+        spinnerYear.setSelection(YearsUtils.getPosition(listaYear, yearSelected));
 
         spinnerMes.setSelection(mesSelected);
         spinnerMes.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -154,7 +155,7 @@ public class IngresosFragment extends Fragment implements IngresosView {
         spinnerYear.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> adapterView, View view, int position, long l) {
-                yearSelected = 2020 + position;
+                yearSelected = YearsUtils.getYear(listaYear, position, yearSelected);
                 if (!fragmentCreado) {
                     cargarIngresos();
                 }

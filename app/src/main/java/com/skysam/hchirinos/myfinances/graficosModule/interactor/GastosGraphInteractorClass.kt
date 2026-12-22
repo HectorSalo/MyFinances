@@ -1,7 +1,5 @@
 package com.skysam.hchirinos.myfinances.graficosModule.interactor
 
-import android.util.Log
-import androidx.constraintlayout.widget.Constraints
 import com.skysam.hchirinos.myfinances.common.MyFinancesApp
 import com.skysam.hchirinos.myfinances.common.model.SharedPreferencesBD
 import com.skysam.hchirinos.myfinances.common.model.firebase.FirebaseFirestore
@@ -22,7 +20,6 @@ class GastosGraphInteractorClass(private val gastosGraphPresenter: GastosGraphPr
                         for (document in task.result!!) {
                             val activo = document.getBoolean(Constants.BD_MES_ACTIVO)
                             if (activo == null || activo) {
-                                Log.d(Constraints.TAG, document.id + " => " + document.data)
                                 val montoDetal = document.getDouble(Constants.BD_MONTO)!!
                                 val dolar = document.getBoolean(Constants.BD_DOLAR)!!
                                 val tipoFrecuencia =

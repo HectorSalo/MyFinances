@@ -3,9 +3,7 @@
 
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="com.google.android.gms.permission.AD_ID"/>
 
@@ -17,7 +15,8 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.MyFinances"
-        android:usesCleartextTraffic="true">
+        android:fullBackupContent="@xml/reglas_backup"
+        android:dataExtractionRules="@xml/reglas_extraccion_datos">
         <activity
             android:name=".graficosModule.ui.GraphicsActivity"
             android:label="@string/title_activity_graphics"
@@ -35,7 +34,8 @@
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="com.skysam.hchirinos.myfinances.listaGastosModule.ui.ListaPendientesListActivity" />
         </activity>
-        <activity android:name=".inicioSesionModule.ui.BloqueoActivity"/>
+        <activity android:name=".inicioSesionModule.ui.BloqueoActivity"
+            android:windowSoftInputMode="adjustResize"/>
         <activity
             android:name=".ajustesModule.ui.SettingsActivity"
             android:label="@string/title_activity_settings"/>
@@ -46,10 +46,13 @@
         <activity android:name=".ui.activityGeneral.AcercaActivity"/>
         <activity
             android:name=".ui.activityGeneral.EditarActivity"
+            android:windowSoftInputMode="adjustResize"
             android:label="@string/title_activity_editar"/>
-        <activity android:name=".inicioSesionModule.ui.RegistrarActivity"/>
+        <activity android:name=".inicioSesionModule.ui.RegistrarActivity"
+            android:windowSoftInputMode="adjustResize"/>
         <activity
             android:name=".inicioSesionModule.ui.InicSesionActivity"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true"
             android:theme="@style/Splash">
             <intent-filter>
@@ -60,10 +63,12 @@
         </activity>
         <activity
             android:name=".ui.activityGeneral.AgregarActivity"
+            android:windowSoftInputMode="adjustResize"
             android:label="@string/title_activity_agregar"
             android:theme="@style/Theme.MyFinances.NoActionBar"/>
         <activity
             android:name=".bolsadecaracas.presentation.activity.BolsaDeCaracasActivity"
+            android:windowSoftInputMode="adjustResize"
             android:label="@string/bolsa_de_caracas_title"
             android:theme="@style/Theme.MyFinances.NoActionBar" />
         <activity android:name=".homeModule.ui.HomeActivity"

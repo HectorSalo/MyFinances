@@ -1,0 +1,14 @@
+{
+  "name": "finanzas-eliminacion-cuenta",
+  "description": "Eliminación de cuenta de Finanzas App",
+  "private": true,
+  "main": "index.js",
+  "engines": { "node": "24" },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/eliminarCuenta.test.js test/http.test.js test/firma.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "14.6.0",
+    "firebase-functions": "7.4.0"
+  }
+}

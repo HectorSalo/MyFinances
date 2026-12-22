@@ -4,6 +4,7 @@ import android.os.Bundle;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -26,6 +27,7 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.skysam.hchirinos.myfinances.R;
 import com.skysam.hchirinos.myfinances.common.model.firebase.Auth;
 import com.skysam.hchirinos.myfinances.common.utils.Constants;
+import com.skysam.hchirinos.myfinances.common.utils.GuardadoViewModel;
 
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
@@ -57,6 +59,8 @@ public class EditarIngresoFragment extends Fragment {
     private TextView tvFechaInicial, tvFechaFinal;
     private ProgressBar progressBar;
     private Button btnEditar;
+    private GuardadoViewModel guardado;
+    private boolean cargando, cargado;
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
 
 
@@ -103,16 +107,20 @@ public class EditarIngresoFragment extends Fragment {
         btnEditar = view.findViewById(R.id.button_editar);
         btnEditar.setOnClickListener(v -> validarDatos());
 
+        cargando = false;
+        cargado = savedInstanceState != null && savedInstanceState.getBoolean("cargado");
+        if (cargado) restaurarDatos(savedInstanceState);
+
         if (mesUnico) {
             linearLayoutFecha.setVisibility(View.GONE);
             linearLayoutFrecuencia.setVisibility(View.GONE);
             radioGroupFrecuencia.setVisibility(View.GONE);
-            cargarItemUnico();
+            if (!cargado) cargarItemUnico();
         } else {
             linearLayoutFecha.setVisibility(View.VISIBLE);
             linearLayoutFrecuencia.setVisibility(View.VISIBLE);
             radioGroupFrecuencia.setVisibility(View.VISIBLE);
-            cargarItemPeriodico();
+            if (!cargado) cargarItemPeriodico();
         }
 
         radioGroupEditarMes.setOnCheckedChangeListener((group, checkedId) -> {
@@ -126,10 +134,65 @@ public class EditarIngresoFragment extends Fragment {
                 radioGroupFrecuencia.setVisibility(View.VISIBLE);
             }
         });
+
+        guardado = new ViewModelProvider(this).get(GuardadoViewModel.class);
+        guardado.getEstado().observe(getViewLifecycleOwner(), this::mostrarEstado);
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (tvFechaInicial == null) return;
+        outState.putBoolean("cargado", cargado);
+        outState.putString("conceptoViejo", conceptoViejo);
+        outState.putDouble("montoViejo", montoViejo);
+        outState.putInt("duracionFrecuenciaViejo", duracionFrecuenciaViejo);
+        outState.putInt("mesFinal", mesFinal);
+        outState.putString("fechaInicialTexto", tvFechaInicial.getText().toString());
+        outState.putString("fechaFinalTexto", tvFechaFinal.getText().toString());
+    }
+
+    private void restaurarDatos(Bundle estado) {
+        conceptoViejo = estado.getString("conceptoViejo");
+        montoViejo = estado.getDouble("montoViejo");
+        duracionFrecuenciaViejo = estado.getInt("duracionFrecuenciaViejo");
+        mesFinal = estado.getInt("mesFinal");
+        tvFechaInicial.setText(estado.getString("fechaInicialTexto"));
+        tvFechaFinal.setText(estado.getString("fechaFinalTexto"));
+    }
+
+    private void mostrarEstado(GuardadoViewModel.Estado estado) {
+        switch (estado.getTipo()) {
+            case GUARDANDO:
+                habilitarControles(false);
+                break;
+            case INACTIVO:
+                if (!cargando) habilitarControles(true);
+                break;
+            case ERROR:
+                Toast.makeText(getContext(), estado.getMensaje(), Toast.LENGTH_SHORT).show();
+                guardado.errorMostrado();
+                break;
+            case COMPLETADO:
+                if (estado.getMensaje() != null) {
+                    Toast.makeText(getContext(), estado.getMensaje(), Toast.LENGTH_SHORT).show();
+                }
+                progressBar.setVisibility(View.GONE);
+                requireActivity().finish();
+                break;
+        }
+    }
+
+    private void habilitarControles(boolean habilitar) {
+        progressBar.setVisibility(habilitar ? View.GONE : View.VISIBLE);
+        etConceptoLayout.setEnabled(habilitar);
+        etMontoLayout.setEnabled(habilitar);
+        btnEditar.setEnabled(habilitar);
     }
 
 
     private void cargarItemPeriodico() {
+        cargando = true;
         progressBar.setVisibility(View.VISIBLE);
         etConceptoLayout.setEnabled(false);
         etMontoLayout.setEnabled(false);
@@ -138,10 +201,12 @@ public class EditarIngresoFragment extends Fragment {
         db.collection(Constants.BD_INGRESOS).document(Auth.INSTANCE.uidCurrentUser())
                 .collection(yearSelected + "-" + mesSelected).document(idDoc).get()
                 .addOnCompleteListener(task -> {
+                    if (!isAdded() || getView() == null) return;
+                    cargando = false;
                     if (task.isSuccessful()) {
                         DocumentSnapshot document = task.getResult();
                         if (document.exists()) {
-                            Log.d(TAG, "DocumentSnapshot data: " + document.getData());
+                            cargado = true;
 
                             conceptoViejo = document.getString(Constants.BD_CONCEPTO);
                             etConcepto.setText(conceptoViejo);
@@ -207,6 +272,7 @@ public class EditarIngresoFragment extends Fragment {
     }
 
     private void cargarItemUnico() {
+        cargando = true;
         progressBar.setVisibility(View.VISIBLE);
         etConceptoLayout.setEnabled(false);
         etMontoLayout.setEnabled(false);
@@ -215,10 +281,12 @@ public class EditarIngresoFragment extends Fragment {
         db.collection(Constants.BD_INGRESOS).document(Auth.INSTANCE.uidCurrentUser())
                 .collection(yearSelected + "-" + mesSelected).document(idDoc).get()
                 .addOnCompleteListener(task -> {
+                    if (!isAdded() || getView() == null) return;
+                    cargando = false;
                     if (task.isSuccessful()) {
                         DocumentSnapshot document = task.getResult();
                         if (document.exists()) {
-                            Log.d(TAG, "DocumentSnapshot data: " + document.getData());
+                            cargado = true;
 
                             conceptoViejo = document.getString(Constants.BD_CONCEPTO);
                             etConcepto.setText(conceptoViejo);
@@ -296,10 +364,9 @@ public class EditarIngresoFragment extends Fragment {
     }
 
     private void actualizarItemPeriodicoJustMonth() {
-        progressBar.setVisibility(View.VISIBLE);
-        etConceptoLayout.setEnabled(false);
-        etMontoLayout.setEnabled(false);
-        btnEditar.setEnabled(false);
+        if (!guardado.iniciar()) return;
+        String mensajeExito = getString(R.string.process_succes);
+        String mensajeError = getString(R.string.error_guardar_data);
 
         Map<String, Object> item = new HashMap<>();
         item.put(Constants.BD_DURACION_FRECUENCIA, duracionFrecuenciaViejo);
@@ -326,25 +393,18 @@ public class EditarIngresoFragment extends Fragment {
                 .update(item)
                 .addOnSuccessListener(aVoid -> {
                     Log.d(TAG, "DocumentSnapshot successfully updated!");
-                    Toast.makeText(getContext(), getString(R.string.process_succes), Toast.LENGTH_SHORT).show();
-                    progressBar.setVisibility(View.GONE);
-                    requireActivity().finish();
+                    guardado.completar(mensajeExito);
                 })
                 .addOnFailureListener(e -> {
-                    Log.w(TAG, "Error updating document", e);
-                    Toast.makeText(getContext(), getString(R.string.error_guardar_data), Toast.LENGTH_SHORT).show();
-                    progressBar.setVisibility(View.GONE);
-                    etConceptoLayout.setEnabled(true);
-                    etMontoLayout.setEnabled(true);
-                    btnEditar.setEnabled(true);
+                    Log.w(TAG, "Error updating document: " + e.getClass().getSimpleName());
+                    guardado.fallar(mensajeError);
                 });
     }
 
     private void actualizarItemPeriodicoAllMonth() {
-        progressBar.setVisibility(View.VISIBLE);
-        etConceptoLayout.setEnabled(false);
-        etMontoLayout.setEnabled(false);
-        btnEditar.setEnabled(false);
+        if (!guardado.iniciar()) return;
+        String mensajeExito = getString(R.string.process_succes);
+        String mensajeError = getString(R.string.error_guardar_data);
 
         int duracionFrecuenciaNuevo = spFrecuencia.getSelectedItemPosition() + 1;
         Map<String, Object> item = new HashMap<>();
@@ -382,33 +442,24 @@ public class EditarIngresoFragment extends Fragment {
                     .addOnSuccessListener(aVoid -> {
                         Log.d(TAG, "DocumentSnapshot successfully updated!");
                         if (finalI == mesFinal) {
-                            Toast.makeText(getContext(), getString(R.string.process_succes), Toast.LENGTH_SHORT).show();
-                            progressBar.setVisibility(View.GONE);
-                            requireActivity().finish();
+                            guardado.completar(mensajeExito);
                         }
                     })
                     .addOnFailureListener(e -> {
-                        Log.w(TAG, "Error updating document", e);
+                        Log.w(TAG, "Error updating document: " + e.getClass().getSimpleName());
                         if (finalI > mesSelected) {
-                            Toast.makeText(getContext(), getString(R.string.process_succes), Toast.LENGTH_SHORT).show();
-                            progressBar.setVisibility(View.GONE);
-                            requireActivity().finish();
+                            guardado.completar(mensajeExito);
                         } else {
-                            Toast.makeText(getContext(), getString(R.string.error_guardar_data), Toast.LENGTH_SHORT).show();
-                            progressBar.setVisibility(View.GONE);
-                            etConceptoLayout.setEnabled(true);
-                            etMontoLayout.setEnabled(true);
-                            btnEditar.setEnabled(true);
+                            guardado.fallar(mensajeError);
                         }
                     });
         }
     }
 
     private void actualizarItemUnico() {
-        progressBar.setVisibility(View.VISIBLE);
-        etConceptoLayout.setEnabled(false);
-        etMontoLayout.setEnabled(false);
-        btnEditar.setEnabled(false);
+        if (!guardado.iniciar()) return;
+        String mensajeExito = getString(R.string.process_succes);
+        String mensajeError = getString(R.string.error_guardar_data);
 
         Map<String, Object> item = new HashMap<>();
 
@@ -430,17 +481,11 @@ public class EditarIngresoFragment extends Fragment {
                 .update(item)
                 .addOnSuccessListener(aVoid -> {
                     Log.d(TAG, "DocumentSnapshot successfully updated!");
-                    Toast.makeText(getContext(), getString(R.string.process_succes), Toast.LENGTH_SHORT).show();
-                    progressBar.setVisibility(View.GONE);
-                    requireActivity().finish();
+                    guardado.completar(mensajeExito);
                 })
                 .addOnFailureListener(e -> {
-                    Log.w(TAG, "Error updating document", e);
-                    Toast.makeText(getContext(), getString(R.string.error_guardar_data), Toast.LENGTH_SHORT).show();
-                    progressBar.setVisibility(View.GONE);
-                    etConceptoLayout.setEnabled(true);
-                    etMontoLayout.setEnabled(true);
-                    btnEditar.setEnabled(true);
+                    Log.w(TAG, "Error updating document: " + e.getClass().getSimpleName());
+                    guardado.fallar(mensajeError);
                 });
     }
 }

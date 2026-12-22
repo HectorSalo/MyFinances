@@ -15,6 +15,7 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.skysam.hchirinos.myfinances.R
+import com.skysam.hchirinos.myfinances.common.utils.InsetsUtils
 import com.skysam.hchirinos.myfinances.common.utils.Constants
 import com.skysam.hchirinos.myfinances.common.model.constructores.ListasConstructor
 import com.skysam.hchirinos.myfinances.common.model.firebase.Auth
@@ -33,6 +34,7 @@ class ListaPendientesListActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         activityListapendientesListBinding = ActivityListapendientesListBinding.inflate(layoutInflater)
         setContentView(activityListapendientesListBinding.root)
+        InsetsUtils.aplicar(this)
 
         val toolbar = findViewById<Toolbar>(R.id.toolbar)
         setSupportActionBar(toolbar)
@@ -57,8 +59,12 @@ class ListaPendientesListActivity : AppCompatActivity() {
         setupRecyclerView(activityListapendientesListBinding.includeListapendientesList.rvListapendientesList)
 
         findViewById<FloatingActionButton>(R.id.fab).setOnClickListener {
-            val crearListaDialog = CrearEditarListaDialog(twoPane, true, listas, null, adapter)
+            val crearListaDialog = CrearEditarListaDialog.newInstance(twoPane, null, null, null)
             crearListaDialog.show(supportFragmentManager, title.toString())
+        }
+
+        supportFragmentManager.setFragmentResultListener(CrearEditarListaDialog.RESULTADO_GUARDADA, this) { _, _ ->
+            cargarListas()
         }
 
     }
@@ -71,12 +77,13 @@ class ListaPendientesListActivity : AppCompatActivity() {
     }
 
     private fun cargarListas() {
-        listas = ArrayList()
         activityListapendientesListBinding.includeListapendientesList.progressBar.visibility = View.VISIBLE
         val reference = db.collection(Constants.BD_LISTA_GASTOS).document(Auth.uidCurrentUser()).collection(Constants.BD_TODAS_LISTAS)
 
         reference.orderBy(Constants.BD_FECHA_INGRESO, Query.Direction.ASCENDING)
                 .get().addOnSuccessListener { result ->
+                    if (isDestroyed) return@addOnSuccessListener
+                    val nuevas = ArrayList<ListasConstructor>()
                     for (document in result) {
                         val lista = ListasConstructor()
 
@@ -87,8 +94,9 @@ class ListaPendientesListActivity : AppCompatActivity() {
                         lista.nombreLista = document.getString(Constants.BD_NOMBRE)
                         lista.imagen = document.getString(Constants.BD_IMAGEN)
 
-                        listas.add(lista)
+                        nuevas.add(lista)
                     }
+                    listas = nuevas
                     adapter.updateList(listas)
 
                     activityListapendientesListBinding.includeListapendientesList.progressBar.visibility = View.GONE
@@ -102,6 +110,7 @@ class ListaPendientesListActivity : AppCompatActivity() {
                     }
                 }
                 .addOnFailureListener {
+                    if (isDestroyed) return@addOnFailureListener
                     Toast.makeText(applicationContext, getString(R.string.error_cargar_data), Toast.LENGTH_SHORT).show()
                     activityListapendientesListBinding.includeListapendientesList.progressBar.visibility = View.GONE
                 }

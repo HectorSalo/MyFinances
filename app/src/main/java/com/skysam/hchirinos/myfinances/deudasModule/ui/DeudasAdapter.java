@@ -204,7 +204,7 @@ public class DeudasAdapter extends RecyclerView.Adapter<DeudasAdapter.ViewHolder
                         }
                     })
                     .addOnFailureListener(e -> {
-                        Log.w(TAG, "Error updating document", e);
+                        Log.w(TAG, "Error updating document: " + e.getClass().getSimpleName());
                         if (finalJ > mes) {
                             Toast.makeText(context, "Monto actualizado", Toast.LENGTH_SHORT).show();
                             listaDeudas.get(position).setMonto(montoNuevo);
@@ -271,7 +271,7 @@ public class DeudasAdapter extends RecyclerView.Adapter<DeudasAdapter.ViewHolder
                     notifyDebtUpdated();
                 })
                 .addOnFailureListener(e -> {
-                    Log.w(TAG, "Error updating document", e);
+                    Log.w(TAG, "Error updating document: " + e.getClass().getSimpleName());
                     Toast.makeText(context, "Monto actualizado", Toast.LENGTH_SHORT).show();
                     listaDeudas.get(position).setMonto(0);
                     updateList(listaDeudas);

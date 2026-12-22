@@ -48,9 +48,6 @@ class MarketRemoteDataSource @Inject constructor() {
             }
 
             Log.d(BVC_MARKET_TAG, "Parser: ${quotes.size} cotizaciones válidas generadas")
-            quotes.take(5).forEach { quote ->
-                Log.d(BVC_MARKET_TAG, "Parser: ${quote.symbol} = ${quote.lastPrice}")
-            }
 
             quotes
         }
