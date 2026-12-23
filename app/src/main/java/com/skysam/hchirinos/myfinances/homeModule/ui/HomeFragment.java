@@ -22,6 +22,7 @@ import android.widget.Toast;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.skysam.hchirinos.myfinances.R;
+import com.skysam.hchirinos.myfinances.common.MyFinancesApp;
 import com.skysam.hchirinos.myfinances.common.model.constructores.ExchangeRateDto;
 import com.skysam.hchirinos.myfinances.common.model.constructores.RateHistoryUi;
 import com.skysam.hchirinos.myfinances.common.utils.ClassesCommon;
@@ -49,7 +50,7 @@ public class HomeFragment extends Fragment implements HomeView {
     private TextView tvBadge;
     private TextView tvIngresosValue, tvGastosValue, tvRatioLabel;
     private LinearProgressIndicator progressRatio;
-    private View rowAhorros, rowPrestamos, rowDeudas, rowGastosVarios, rowCapital;
+    private View rowAhorros, rowPrestamos, rowDeudas, rowGastosVarios, rowCapital, rowAhorrosSinClasificar;
     private static final int INTERVALO = 2500;
     private long tiempoPrimerClick;
     private MoveToNextYearDialog moveToNextYearDialog;
@@ -80,6 +81,12 @@ public class HomeFragment extends Fragment implements HomeView {
         View view = inflater.inflate(R.layout.fragment_home, container, false);
 
         homePresenter = new HomePresenterClass(this, requireContext());
+
+        Fragment historial = requireActivity().getSupportFragmentManager()
+                .findFragmentByTag("rates_history_sheet");
+        if (historial instanceof RatesHistoryBottomSheet) {
+            ((RatesHistoryBottomSheet) historial).setListener((from, to) -> homePresenter.obtenerHistorialTasas(from, to));
+        }
 
         viewModel = new ViewModelProvider(this).get(MainViewModel.class);
 
@@ -119,6 +126,7 @@ public class HomeFragment extends Fragment implements HomeView {
         rowDeudas = view.findViewById(R.id.row_deudas);
         rowGastosVarios = view.findViewById(R.id.row_gastos_varios);
         rowCapital = view.findViewById(R.id.row_capital);
+        rowAhorrosSinClasificar = view.findViewById(R.id.row_ahorros_sin_clasificar);
         tvBadge = view.findViewById(R.id.tv_balance_badge);
 
         Calendar calendar = Calendar.getInstance();
@@ -216,6 +224,12 @@ public class HomeFragment extends Fragment implements HomeView {
                 summaryCapital = value;
             }
             renderSummaryOrdered();
+        });
+
+        viewModel.getAmountAhorrosSinClasificar().observe(getViewLifecycleOwner(), sinClasificar -> {
+            setSummaryRow(rowAhorrosSinClasificar, getString(R.string.summary_ahorros_sin_clasificar),
+                    "$" + ClassesCommon.INSTANCE.convertDoubleToString(sinClasificar));
+            rowAhorrosSinClasificar.setVisibility(sinClasificar != 0 ? View.VISIBLE : View.GONE);
         });
 
         viewModel.getAmountPrestamos().observe(getViewLifecycleOwner(), prestamos -> {
@@ -478,6 +492,8 @@ public class HomeFragment extends Fragment implements HomeView {
 
     @Override
     public void historialTasasResult(@NotNull RatesHistoryResult result) {
+        if (!isAdded()) return;
+
         Fragment f = requireActivity().getSupportFragmentManager()
                 .findFragmentByTag("rates_history_sheet");
 
@@ -507,8 +523,10 @@ public class HomeFragment extends Fragment implements HomeView {
 
     @Override
     public void statusMoveNextYear(boolean statusOk, @NotNull String message) {
-        moveToNextYearDialog.dismiss();
-        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+        if (moveToNextYearDialog != null && moveToNextYearDialog.isAdded()) {
+            moveToNextYearDialog.dismissAllowingStateLoss();
+        }
+        Toast.makeText(MyFinancesApp.MyFinancesAppObject.INSTANCE.getContext(), message, Toast.LENGTH_LONG).show();
     }
 
     private List<RateHistoryUi> mapResultToUi(List<ExchangeRateDto> items) {

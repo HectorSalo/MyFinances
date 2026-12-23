@@ -15,6 +15,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -22,6 +23,7 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.skysam.hchirinos.myfinances.R;
 import com.skysam.hchirinos.myfinances.common.model.firebase.Auth;
 import com.skysam.hchirinos.myfinances.common.utils.Constants;
+import com.skysam.hchirinos.myfinances.common.utils.GuardadoViewModel;
 
 import java.util.Calendar;
 import java.util.Date;
@@ -42,6 +44,7 @@ public class AgregarAhorroFragment extends Fragment {
     private TextWatcher montoWatcher;
     private CheckBox cbCapital;
     private boolean isFormattingMonto = false;
+    private GuardadoViewModel guardado;
 
     public AgregarAhorroFragment(){}
 
@@ -84,6 +87,36 @@ public class AgregarAhorroFragment extends Fragment {
 
         btnGuardar = view.findViewById(R.id.button_guardar);
         btnGuardar.setOnClickListener(view1 -> validarDatos());
+
+        guardado = new ViewModelProvider(this).get(GuardadoViewModel.class);
+        guardado.getEstado().observe(getViewLifecycleOwner(), this::mostrarEstado);
+    }
+
+    private void mostrarEstado(GuardadoViewModel.Estado estado) {
+        switch (estado.getTipo()) {
+            case GUARDANDO:
+                habilitarControles(false);
+                break;
+            case INACTIVO:
+                habilitarControles(true);
+                break;
+            case ERROR:
+                Toast.makeText(getContext(), estado.getMensaje(), Toast.LENGTH_SHORT).show();
+                guardado.errorMostrado();
+                break;
+            case COMPLETADO:
+                progressBar.setVisibility(View.GONE);
+                requireActivity().finish();
+                break;
+        }
+    }
+
+    private void habilitarControles(boolean habilitar) {
+        progressBar.setVisibility(habilitar ? View.GONE : View.VISIBLE);
+        etConceptoLayout.setEnabled(habilitar);
+        etMontoLayout.setEnabled(habilitar);
+        etOrigenLayout.setEnabled(habilitar);
+        btnGuardar.setEnabled(habilitar);
     }
 
     private void formatAmountInput(String raw, TextInputEditText editText, TextWatcher watcher) {
@@ -155,16 +188,13 @@ public class AgregarAhorroFragment extends Fragment {
     }
 
     private void guardarDatos() {
+        if (!guardado.iniciar()) return;
         String origen = etOrigen.getText().toString();
-        progressBar.setVisibility(View.VISIBLE);
-        etMontoLayout.setEnabled(false);
-        etConceptoLayout.setEnabled(false);
-        etOrigenLayout.setEnabled(false);
-        btnGuardar.setEnabled(false);
+        Date fechaIngreso = guardado.getFechaIngreso();
         Calendar calendar = Calendar.getInstance();
+        calendar.setTime(fechaIngreso);
         int mes = calendar.get(Calendar.MONTH);
         int year = calendar.get(Calendar.YEAR);
-        Date fechaIngreso = calendar.getTime();
         boolean dolar = rbDolar.isChecked();
         boolean capital = cbCapital != null && cbCapital.isChecked();
 
@@ -190,18 +220,12 @@ public class AgregarAhorroFragment extends Fragment {
                     .addOnSuccessListener(aVoid -> {
                         Log.d(TAG, "DocumentSnapshot written succesfully");
                         if (finalJ == 11) {
-                            progressBar.setVisibility(View.GONE);
-                            requireActivity().finish();
+                            guardado.completar();
                         }
                     })
                     .addOnFailureListener(e -> {
                         Log.w(TAG, "Error adding document", e);
-                        Toast.makeText(getContext(), "Error al guardar. Intente nuevamente", Toast.LENGTH_SHORT).show();
-                        progressBar.setVisibility(View.GONE);
-                        etConceptoLayout.setEnabled(true);
-                        etMontoLayout.setEnabled(true);
-                        etOrigenLayout.setEnabled(true);
-                        btnGuardar.setEnabled(true);
+                        guardado.fallar("Error al guardar. Intente nuevamente");
                     });
         }
     }

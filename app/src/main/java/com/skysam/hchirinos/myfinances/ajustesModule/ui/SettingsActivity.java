@@ -23,10 +23,12 @@ import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.UserInfo;
 import com.skysam.hchirinos.myfinances.BuildConfig;
 import com.skysam.hchirinos.myfinances.R;
+import com.skysam.hchirinos.myfinances.common.utils.InsetsUtils;
 import com.skysam.hchirinos.myfinances.common.model.SharedPreferencesBD;
 import com.skysam.hchirinos.myfinances.common.model.firebase.Auth;
 import com.skysam.hchirinos.myfinances.common.utils.Constants;
 import com.skysam.hchirinos.myfinances.homeModule.ui.HomeActivity;
+import com.skysam.hchirinos.myfinances.inicioSesionModule.ui.InicSesionActivity;
 
 import org.jetbrains.annotations.NotNull;
 
@@ -38,6 +40,13 @@ public class SettingsActivity extends AppCompatActivity implements
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // La actividad puede recrearse cuando la sesión ya se cerró al eliminar la cuenta
+        if (Auth.INSTANCE.getUser() == null) {
+            super.onCreate(null);
+            startActivity(new Intent(this, InicSesionActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            return;
+        }
         SharedPreferences sharedPreferences = getSharedPreferences(Auth.INSTANCE.uidCurrentUser(), Context.MODE_PRIVATE);
         String temaInicial = sharedPreferences.getString(Constants.PREFERENCE_TEMA, Constants.PREFERENCE_TEMA_SISTEMA);
         switch (temaInicial) {
@@ -53,6 +62,7 @@ public class SettingsActivity extends AppCompatActivity implements
         }
         super.onCreate(savedInstanceState);
         setContentView(R.layout.settings_activity);
+        InsetsUtils.aplicar(this);
 
         if (savedInstanceState == null) {
             if (getIntent().getExtras() != null) {
@@ -154,6 +164,7 @@ public class SettingsActivity extends AppCompatActivity implements
             Preference changeAccount = findPreference("change_account");
             Preference preferenceCerrarSesion = findPreference("cerrar_sesion_header");
             Preference preferenceActualizarPass = findPreference("actualizar_pass_header");
+            Preference preferenceEliminarCuenta = findPreference("eliminar_cuenta");
 
             PreferenceScreen preferenceVersion = findPreference(getString(R.string.version));
             preferenceVersion.setSummary(BuildConfig.VERSION_NAME);
@@ -193,6 +204,15 @@ public class SettingsActivity extends AppCompatActivity implements
                 preferenceCerrarSesion.setOnPreferenceClickListener(preference -> {
                     CerrarSesionDialog cerrarSesionDialog = new CerrarSesionDialog();
                     cerrarSesionDialog.show(requireActivity().getSupportFragmentManager(), getTag());
+                    return true;
+                });
+            }
+
+            if (preferenceEliminarCuenta != null) {
+                preferenceEliminarCuenta.setVisible(getResources().getBoolean(R.bool.eliminacion_cuenta_habilitada));
+                preferenceEliminarCuenta.setOnPreferenceClickListener(preference -> {
+                    EliminarCuentaDialog eliminarCuentaDialog = new EliminarCuentaDialog();
+                    eliminarCuentaDialog.show(requireActivity().getSupportFragmentManager(), getTag());
                     return true;
                 });
             }

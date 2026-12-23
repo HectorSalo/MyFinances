@@ -48,7 +48,6 @@
     <string name="error_cargar_data">Error al cargar. Intente nuevamente</string>
     <string name="error_guardar_data">Error al guardar. Intente nuevamente</string>
     <string name="error_eliminar_data">Error al eliminar. Intente nuevamente</string>
-    <string name="txt_error_permiso_lectura">Error de permisos de lectura</string>
     <string name="process_succes">Proceso exitoso</string>
 
     <!-- Strings used for fragments -->
@@ -130,6 +129,16 @@
     <string name="preferencias_header">Preferencias</string>
     <string name="actualizar_pass_header">Actualizar Contraseña</string>
     <string name="cerrar_sesion">Cerrar Sesión</string>
+    <string name="eliminar_cuenta">Eliminar cuenta</string>
+    <string name="eliminar_cuenta_resumen">Borra los perfiles Personal y Empresa</string>
+    <string name="eliminar_cuenta_advertencia">Esta acción es irreversible. Se borrarán los perfiles Personal y Empresa con todos sus ingresos, gastos, ahorros, deudas, préstamos, listas, el portafolio de la Bolsa y las imágenes.\n\nDatos Seguros usa esta misma cuenta: también perderá el acceso a esa aplicación. Lo que tenga guardado en ella no se borrará, pero no podrá recuperarlo. Guarde una copia antes si lo necesita.</string>
+    <string name="eliminar_cuenta_confirmacion">Escriba ELIMINAR</string>
+    <string name="eliminar_cuenta_exito">Su cuenta fue eliminada</string>
+    <string name="eliminar_cuenta_error_autenticacion">No se pudo autenticar. No se borró ningún dato</string>
+    <string name="eliminar_cuenta_error_reautenticar">Debe volver a autenticarse. Intente nuevamente</string>
+    <string name="eliminar_cuenta_error_incompleta">La eliminación quedó incompleta. Su cuenta sigue activa: intente nuevamente</string>
+    <string name="eliminar_cuenta_error_incierto">No se pudo confirmar el resultado. La eliminación podría estar finalizando: verifique más tarde</string>
+    <string name="eliminar_cuenta_error_no_disponible">El servicio de eliminación no está disponible. No se borró ningún dato</string>
     <string name="change_account">Cambiar cuenta</string>
     <string name="acerca">Información de la App</string>
     <string name="acerca_title">Desarrollado por&#8230;</string>
@@ -141,6 +150,7 @@
     <string name="noitificaciones_title">Notificaciones</string>
     <string name="notificaciones_summary_on">Notificaciones activas</string>
     <string name="notificaiones_summary_off">Notificaciones desactivadas</string>
+    <string name="notificaciones_permiso_rechazado">No recibirá notificaciones. Puede activarlas en los ajustes de Android.</string>
 
     <!-- Actualizar Pass Ajustes -->
     <string name="text_pass_viejo">Ingrese contraseña actual</string>
@@ -231,7 +241,7 @@
     <string name="consolidado_prom_saldo_deudas">Variación promedio de deuda: %1$s/mes</string>
     <string name="consolidado_proy_ingresos">Ingresos proyectados: $ %1$s</string>
     <string name="consolidado_proy_gastos">Gastos cotidianos proyectados: $ %1$s</string>
-    <string name="consolidado_tendencia_ahorros">Capital estimado al cierre: $ %1$s</string>
+    <string name="consolidado_tendencia_ahorros">Capital al cierre según tendencia: $ %1$s</string>
     <string name="consolidado_tendencia_deudas">Deuda estimada al cierre: $ %1$s</string>
     <string name="consolidado_ahorro_actual">Ahorro actual: $ %1$s</string>
     <string name="consolidado_ahorro_cierre">Ahorro al cierre del año: $ %1$s</string>
@@ -256,8 +266,7 @@
     <string name="consolidado_pago_deuda">· Pago de deuda: $ %1$s</string>
 
     <!-- Proyecciones por tipo en Card 4 -->
-    <string name="consolidado_ahorro_capitalizable_proyectado">Ahorro capitalizable proyectado: $ %1$s</string>
-    <string name="consolidado_pago_deuda_proyectado">Pago de deuda proyectado: $ %1$s</string>
+    <string name="consolidado_proy_diferencia_ingresos_gastos">Diferencia proyectada ingresos-gastos cotidianos: $ %1$s</string>
 
     <!-- Card cobertura de deuda -->
     <string name="consolidado_titulo_cobertura_deuda">Cobertura proyectada de deuda</string>
@@ -301,6 +310,7 @@
     <string name="rate_promedio">Promedio</string>
     <string name="rate_euro">Euro</string>
     <string name="summary_gastos_varios">Gastos varios</string>
+    <string name="summary_ahorros_sin_clasificar">Ahorros sin clasificar</string>
     <string name="summary_capital">Ahorros de capital</string>
     <string name="calculadora_cambiar">Cambiar</string>
     <string name="loading">Cargando</string>

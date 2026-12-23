@@ -57,6 +57,9 @@ class CrearEditarListaInteractorClass(private val crearEditarListaPresenter: Cre
                         val progress = (100.0 * task.bytesTransferred) / task.totalByteCount
                         crearEditarListaPresenter.progressUploadImage(progress)
                     }
+        } else {
+            crearEditarListaPresenter.resultUploadImage(false,
+                    MyFinancesApp.MyFinancesAppObject.getContext().getString(R.string.error_guardar_data))
         }
     }
 

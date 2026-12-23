@@ -1,7 +1,5 @@
 package com.skysam.hchirinos.myfinances.graficosModule.interactor
 
-import android.util.Log
-import androidx.constraintlayout.widget.Constraints
 import com.skysam.hchirinos.myfinances.common.MyFinancesApp
 import com.skysam.hchirinos.myfinances.common.model.SharedPreferencesBD
 import com.skysam.hchirinos.myfinances.common.model.firebase.FirebaseFirestore
@@ -21,7 +19,6 @@ class TotalesGraphInteractorClass(private val totalesGraphPresenter: TotalesGrap
                         var yearCobro: Int
 
                         for (document in task.result!!) {
-                            Log.d(Constraints.TAG, document.id + " => " + document.data)
                             val activo = document.getBoolean(Constants.BD_MES_ACTIVO)
                             if (activo == null || activo) {
                                 val calendarCobro = Calendar.getInstance()
@@ -94,7 +91,6 @@ class TotalesGraphInteractorClass(private val totalesGraphPresenter: TotalesGrap
                         for (document in task.result!!) {
                             val activo = document.getBoolean(Constants.BD_MES_ACTIVO)
                             if (activo == null || activo) {
-                                Log.d(Constraints.TAG, document.id + " => " + document.data)
                                 val montoDetal = document.getDouble(Constants.BD_MONTO)!!
                                 val dolar = document.getBoolean(Constants.BD_DOLAR)!!
                                 val tipoFrecuencia =
@@ -171,7 +167,6 @@ class TotalesGraphInteractorClass(private val totalesGraphPresenter: TotalesGrap
                     if (task.isSuccessful) {
                         var montototal = 0.0
                         for (document in task.result!!) {
-                            Log.d(Constraints.TAG, document.id + " => " + document.data)
                             val montoDetal = document.getDouble(Constants.BD_MONTO)!!
                             val dolar = document.getBoolean(Constants.BD_DOLAR)!!
                             montototal = if (dolar) {
@@ -201,7 +196,6 @@ class TotalesGraphInteractorClass(private val totalesGraphPresenter: TotalesGrap
                     if (task.isSuccessful) {
                         var montototal = 0.0
                         for (document in task.result!!) {
-                            Log.d(Constraints.TAG, document.id + " => " + document.data)
                             val montoDetal = document.getDouble(Constants.BD_MONTO)!!
                             val dolar = document.getBoolean(Constants.BD_DOLAR)!!
                             montototal = if (dolar) {

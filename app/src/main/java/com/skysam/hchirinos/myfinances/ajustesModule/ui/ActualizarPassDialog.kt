@@ -64,6 +64,7 @@ class ActualizarPassDialog : DialogFragment() {
         button?.hideKeyboard()
         val credential = EmailAuthProvider.getCredential(email, pass)
         Auth.getUser()?.reauthenticate(credential)?.addOnSuccessListener {
+            if (!isAdded) return@addOnSuccessListener
             dialogModificarPassBinding.progressBar.visibility = View.GONE
             dialogModificarPassBinding.inputRepetirPass.visibility = View.VISIBLE
             dialogModificarPassBinding.etPass.setText("")
@@ -71,6 +72,7 @@ class ActualizarPassDialog : DialogFragment() {
             dialog?.setTitle(getString(R.string.text_pass_nuevo))
             passNuevo = true
         }?.addOnFailureListener {
+            if (!isAdded) return@addOnFailureListener
             dialogModificarPassBinding.progressBar.visibility = View.GONE
             Toast.makeText(requireContext(), getString(R.string.error_pass_code), Toast.LENGTH_LONG).show()
         }
@@ -96,10 +98,12 @@ class ActualizarPassDialog : DialogFragment() {
         button?.hideKeyboard()
 
         Auth.getUser()?.updatePassword(passNuevo)?.addOnSuccessListener {
+            if (!isAdded) return@addOnSuccessListener
             dialogModificarPassBinding.progressBar.visibility = View.VISIBLE
             Toast.makeText(requireContext(), getString(R.string.actualizar_pass_ok), Toast.LENGTH_LONG).show()
             dialog?.dismiss()
         }?.addOnFailureListener {
+            if (!isAdded) return@addOnFailureListener
             dialogModificarPassBinding.progressBar.visibility = View.GONE
             Toast.makeText(requireContext(), getString(R.string.error_actualizar_pass), Toast.LENGTH_LONG).show()
         }

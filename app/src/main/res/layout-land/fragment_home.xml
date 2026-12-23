@@ -242,6 +242,11 @@
                     layout="@layout/item_summary_row" />
 
                 <include
+                    android:id="@+id/row_ahorros_sin_clasificar"
+                    layout="@layout/item_summary_row"
+                    android:visibility="gone" />
+
+                <include
                     android:id="@+id/row_prestamos"
                     layout="@layout/item_summary_row" />
 

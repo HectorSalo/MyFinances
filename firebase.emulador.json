@@ -1,0 +1,18 @@
+{
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "eliminacion-cuenta",
+      "runtime": "nodejs24"
+    }
+  ],
+  "storage": { "rules": "functions/test/storage.emulador.rules" },
+  "emulators": {
+    "singleProjectMode": true,
+    "auth": { "host": "127.0.0.1", "port": 19099 },
+    "functions": { "host": "127.0.0.1", "port": 15001 },
+    "firestore": { "host": "127.0.0.1", "port": 18080 },
+    "storage": { "host": "127.0.0.1", "port": 19199 },
+    "ui": { "enabled": false }
+  }
+}

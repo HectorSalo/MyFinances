@@ -8,11 +8,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
-import android.widget.Toast
 import androidx.fragment.app.FragmentManager
 import com.google.android.material.datepicker.*
 import com.google.android.material.datepicker.CalendarConstraints.DateValidator
-import com.skysam.hchirinos.myfinances.R
 import com.skysam.hchirinos.myfinances.common.MyFinancesApp
 import com.skysam.hchirinos.myfinances.common.NotificationReceiverFCM
 import java.io.FileNotFoundException
@@ -52,11 +50,13 @@ object ClassesCommon {
                             .openInputStream(Uri.parse(uri)), null, options
             )
         } catch (e: FileNotFoundException) {
-            e.printStackTrace()
-            Toast.makeText(MyFinancesApp.MyFinancesAppObject.getContext(), R.string.error_image_notfound, Toast.LENGTH_SHORT).show()
+            null
+        } catch (e: SecurityException) {
             null
         }
     }
+
+    private const val TAG_SELECTOR_FECHA = "selector_fecha"
 
     fun selectDate(fragmentManager: FragmentManager, onClickDatePicker: OnClickDatePicker) {
         val calendarCurrent = Calendar.getInstance()
@@ -65,7 +65,6 @@ object ClassesCommon {
         val calendarMin = Calendar.getInstance()
         calendarMin.set(calendarCurrent[Calendar.YEAR], 0, 1)
         val builder = MaterialDatePicker.Builder.datePicker()
-        val calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
 
         val constraints = CalendarConstraints.Builder()
         val validators = ArrayList<DateValidator>()
@@ -75,6 +74,20 @@ object ClassesCommon {
         builder.setCalendarConstraints(constraints.build())
 
         val picker = builder.build()
+        escucharSeleccion(picker, onClickDatePicker)
+        picker.show(fragmentManager, TAG_SELECTOR_FECHA)
+    }
+
+    fun restaurarSelectorFecha(fragmentManager: FragmentManager, onClickDatePicker: OnClickDatePicker) {
+        @Suppress("UNCHECKED_CAST")
+        val picker = fragmentManager.findFragmentByTag(TAG_SELECTOR_FECHA) as? MaterialDatePicker<Long> ?: return
+        picker.clearOnPositiveButtonClickListeners()
+        escucharSeleccion(picker, onClickDatePicker)
+    }
+
+    private fun escucharSeleccion(picker: MaterialDatePicker<Long>, onClickDatePicker: OnClickDatePicker) {
+        val calendarCurrent = Calendar.getInstance()
+        val calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
         picker.addOnPositiveButtonClickListener { selection: Long? ->
             calendar.timeInMillis = selection!!
             val timeZone = TimeZone.getDefault()
@@ -84,7 +97,6 @@ object ClassesCommon {
             calendar.timeInMillis = calendar.timeInMillis + offset
             onClickDatePicker.date(calendar)
         }
-        picker.show(fragmentManager, picker.toString())
     }
 
     fun convertFloatToString(value: Float): String {
@@ -126,7 +138,7 @@ object ClassesCommon {
         bundle.putString(Constants.BD_CONCEPTO, concepto)
         bundle.putBoolean(Constants.BD_GASTOS, gasto)
         intent.putExtras(bundle)
-        val pendingIntent = PendingIntent.getBroadcast(MyFinancesApp.appContext, requestId, intent, PendingIntent.FLAG_UPDATE_CURRENT)
+        val pendingIntent = PendingIntent.getBroadcast(MyFinancesApp.appContext, requestId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val alarmManager = MyFinancesApp.appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarmManager.setRepeating(AlarmManager.RTC_WAKEUP, fechaInicial, (1000 * 60 * 15).toLong(), pendingIntent)
     }

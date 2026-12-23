@@ -19,7 +19,7 @@ import com.skysam.hchirinos.myfinances.databinding.DialogPinSettingsBinding
 /**
  * Created by Hector Chirinos on 26/02/2021.
  */
-class PinDialog(private val validarPinRespaldo: ValidarPinRespaldo, private val fromBloqueo: String, private val toPin: Boolean): DialogFragment() {
+class PinDialog: DialogFragment() {
 
     private var _binding: DialogPinSettingsBinding? = null
     private val binding get() = _binding!!
@@ -27,6 +27,19 @@ class PinDialog(private val validarPinRespaldo: ValidarPinRespaldo, private val 
     private lateinit var buttonPositive: Button
     private lateinit var buttonNegative: Button
     private var fromHuella: Boolean = false
+    private var guardado: Boolean = false
+
+    private val fromBloqueo get() = requireArguments().getString(ARG_FROM_BLOQUEO)!!
+    private val toPin get() = requireArguments().getBoolean(ARG_TO_PIN)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        fromHuella = savedInstanceState?.getBoolean(KEY_FROM_HUELLA)
+                ?: (fromBloqueo == Constants.PREFERENCE_BLOQUEO_HUELLA)
+        guardado = savedInstanceState?.getBoolean(KEY_GUARDADO) ?: false
+        if (guardado) dismissAllowingStateLoss()
+    }
+
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         _binding = DialogPinSettingsBinding.inflate(layoutInflater)
         var title = ""
@@ -34,10 +47,14 @@ class PinDialog(private val validarPinRespaldo: ValidarPinRespaldo, private val 
 
         when(fromBloqueo) {
             Constants.PREFERENCE_BLOQUEO_HUELLA -> {
-                title = getString(R.string.text_ingrese_pin_respaldo)
-                textButtonPositive = getString(R.string.text_validar)
-                binding.inputRepetirPin.visibility = View.GONE
-                fromHuella = true
+                if (fromHuella) {
+                    title = getString(R.string.text_ingrese_pin_respaldo)
+                    textButtonPositive = getString(R.string.text_validar)
+                    binding.inputRepetirPin.visibility = View.GONE
+                } else {
+                    title = getString(R.string.text_ingrese_pin)
+                    textButtonPositive = getString(R.string.btn_guardar)
+                }
             }
             Constants.PREFERENCE_BLOQUEO_PIN -> {
                 title = getString(R.string.text_ingrese_pin_actual)
@@ -80,16 +97,28 @@ class PinDialog(private val validarPinRespaldo: ValidarPinRespaldo, private val 
         }
 
         buttonNegative.setOnClickListener {
-            validarPinRespaldo.cancelDialog()
+            enviarResultado(null)
             dismiss()
         }
 
         return dialog
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_FROM_HUELLA, fromHuella)
+        outState.putBoolean(KEY_GUARDADO, guardado)
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    private fun enviarResultado(nuevoBloqueo: String?) {
+        val result = Bundle()
+        nuevoBloqueo?.let { result.putString(CLAVE_BLOQUEO, it) }
+        requireActivity().supportFragmentManager.setFragmentResult(RESULTADO_BLOQUEO, result)
     }
 
     private fun validatePinNew() {
@@ -116,6 +145,9 @@ class PinDialog(private val validarPinRespaldo: ValidarPinRespaldo, private val 
         editor.putString(Constants.PREFERENCE_PIN_ALMACENADO, pin)
         editor.apply()
 
+        guardado = true
+        enviarResultado(Constants.PREFERENCE_BLOQUEO_PIN)
+
         buttonPositive.visibility = View.GONE
         buttonNegative.visibility = View.GONE
         binding.linearLayout.visibility = View.GONE
@@ -123,9 +155,8 @@ class PinDialog(private val validarPinRespaldo: ValidarPinRespaldo, private val 
 
         binding.lottieAnimationView.setAnimation("pin_check.json")
         binding.lottieAnimationView.playAnimation()
-        Handler(Looper.myLooper()!!).postDelayed({
-            validarPinRespaldo.changeTipoBloqueo(Constants.PREFERENCE_BLOQUEO_PIN)
-            dialog!!.dismiss() }, 2500)
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (isAdded) dismissAllowingStateLoss() }, 2500)
     }
 
     private fun validatePinBakcup() {
@@ -144,8 +175,8 @@ class PinDialog(private val validarPinRespaldo: ValidarPinRespaldo, private val 
                 editor.putString(Constants.PREFERENCE_TIPO_BLOQUEO, Constants.PREFERENCE_SIN_BLOQUEO)
                 editor.putString(Constants.PREFERENCE_PIN_ALMACENADO, "0000")
                 editor.apply()
-                validarPinRespaldo.changeTipoBloqueo(Constants.PREFERENCE_SIN_BLOQUEO)
-                dialog!!.dismiss()
+                enviarResultado(Constants.PREFERENCE_SIN_BLOQUEO)
+                dismiss()
             } else {
                 dialog!!.setTitle(getString(R.string.text_ingrese_pin))
                 buttonPositive.text = getString(R.string.btn_guardar)
@@ -157,6 +188,22 @@ class PinDialog(private val validarPinRespaldo: ValidarPinRespaldo, private val 
             }
         } else {
             binding.inputPin.error = getString(R.string.error_pin_code)
+        }
+    }
+
+    companion object {
+        const val RESULTADO_BLOQUEO = "tipo_bloqueo"
+        const val CLAVE_BLOQUEO = "nuevo_bloqueo"
+        private const val ARG_FROM_BLOQUEO = "from_bloqueo"
+        private const val ARG_TO_PIN = "to_pin"
+        private const val KEY_FROM_HUELLA = "from_huella"
+        private const val KEY_GUARDADO = "guardado"
+
+        fun newInstance(fromBloqueo: String, toPin: Boolean) = PinDialog().apply {
+            arguments = Bundle().apply {
+                putString(ARG_FROM_BLOQUEO, fromBloqueo)
+                putBoolean(ARG_TO_PIN, toPin)
+            }
         }
     }
 }

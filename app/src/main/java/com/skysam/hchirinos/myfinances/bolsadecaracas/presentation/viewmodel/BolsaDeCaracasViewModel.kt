@@ -194,9 +194,6 @@ class BolsaDeCaracasViewModel @Inject constructor(
 
             result.onSuccess { quotes ->
                 Log.d(BVC_MARKET_TAG, "ViewModel: ${quotes.size} cotizaciones recibidas")
-                quotes.take(5).forEach { quote ->
-                    Log.d(BVC_MARKET_TAG, "ViewModel: ${quote.symbol} = ${quote.lastPrice}")
-                }
 
                 val stocksUi = quotes.map(::mapMarketQuoteToUi)
                 val visibleStocks = filterMarketStocks(

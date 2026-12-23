@@ -3,6 +3,7 @@ package com.skysam.hchirinos.myfinances.inicioSesionModule.ui;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AppCompatDelegate;
 
 import android.content.Intent;
 import android.os.Bundle;
@@ -23,6 +24,8 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.FirebaseUser;
 import com.skysam.hchirinos.myfinances.R;
+import com.skysam.hchirinos.myfinances.ajustesModule.ui.EliminarCuentaDialog;
+import com.skysam.hchirinos.myfinances.common.utils.InsetsUtils;
 import com.skysam.hchirinos.myfinances.common.utils.Constants;
 import com.skysam.hchirinos.myfinances.homeModule.ui.HomeActivity;
 import com.skysam.hchirinos.myfinances.inicioSesionModule.presenter.LoginPresenter;
@@ -46,7 +49,13 @@ public class InicSesionActivity extends AppCompatActivity implements InitSession
         super.onCreate(savedInstanceState);
         //SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
         setTheme(R.style.Theme_MyFinances);
+        // Aquí y no al eliminar la cuenta: cambiar el modo recrearía las pantallas que aún dependen de la sesión
+        if (savedInstanceState == null
+                && getIntent().getBooleanExtra(EliminarCuentaDialog.EXTRA_CUENTA_ELIMINADA, false)) {
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+        }
         setContentView(R.layout.activity_inic_sesion);
+        InsetsUtils.aplicar(this, null, true, true);
 
         OnBackPressedCallback callback = new OnBackPressedCallback(true) {
             @Override

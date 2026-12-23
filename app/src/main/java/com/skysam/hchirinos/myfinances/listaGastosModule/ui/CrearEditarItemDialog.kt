@@ -9,38 +9,45 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.constraintlayout.widget.Constraints
 import androidx.fragment.app.DialogFragment
-import com.google.firebase.auth.FirebaseAuth
+import androidx.lifecycle.ViewModelProvider
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.skysam.hchirinos.myfinances.R
+import com.skysam.hchirinos.myfinances.common.model.firebase.Auth
 import com.skysam.hchirinos.myfinances.common.utils.Constants
-import com.skysam.hchirinos.myfinances.common.model.constructores.ItemGastosConstructor
 import com.skysam.hchirinos.myfinances.common.utils.ClassesCommon
+import com.skysam.hchirinos.myfinances.common.utils.GuardadoViewModel
 import com.skysam.hchirinos.myfinances.common.utils.OnClickDatePicker
 import com.skysam.hchirinos.myfinances.databinding.DialogCrearEditarItemBinding
 import java.text.SimpleDateFormat
 import java.util.*
 
-class CrearEditarItemDialog(private val adapter: ItemListPendienteAdapter, private val idLista: String, private val guardar: Boolean, private val items: ArrayList<ItemGastosConstructor>,
-                            private val position: Int?, private val twoPane: Boolean):
-        DialogFragment(), OnClickDatePicker {
+class CrearEditarItemDialog : DialogFragment(), OnClickDatePicker {
 
     private var _binding : DialogCrearEditarItemBinding? = null
     private val binding get() = _binding!!
-    private val user = FirebaseAuth.getInstance().currentUser
     private val db = FirebaseFirestore.getInstance()
     private var dialog : AlertDialog? = null
+    private lateinit var guardado: GuardadoViewModel
     private var fechaSelec: Date? = null
-    private var calendar: Calendar = Calendar.getInstance()
-    private val fechaIngreso: Date = calendar.time
+    private var fechaIngreso: Date = Date()
     private var conceptoViejo: String? = null
     private var montoViejo: Double? = null
     private var fechaViejaAproximada: Date? = null
+    private var cargado = false
+
+    private val idLista get() = requireArguments().getString(ARG_ID_LISTA)!!
+    private val idItem get() = requireArguments().getString(ARG_ID_ITEM)
+    private val twoPane get() = requireArguments().getBoolean(ARG_TWO_PANE)
 
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         _binding = DialogCrearEditarItemBinding.inflate(layoutInflater)
+        guardado = ViewModelProvider(this)[GuardadoViewModel::class.java]
+        savedInstanceState?.let { restaurar(it) }
 
         binding.imageButton.setOnClickListener { ClassesCommon.selectDate(requireActivity().supportFragmentManager, this) }
+        ClassesCommon.restaurarSelectorFecha(requireActivity().supportFragmentManager, this)
 
         val builder = AlertDialog.Builder(requireContext())
                 .setTitle(getString(R.string.btn_nuevo_item))
@@ -55,8 +62,62 @@ class CrearEditarItemDialog(private val adapter: ItemListPendienteAdapter, priva
             binding.outlinedMonto.error = null
             validarLista()
         }
-        if (!guardar) cargarItem()
+        (fechaSelec ?: fechaViejaAproximada)?.let { mostrarFecha(it) }
+        if (idItem != null && !cargado) cargarItem()
+
+        guardado.estado.observe(this) { mostrarEstado(it) }
         return dialog as AlertDialog
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putSerializable(KEY_FECHA_SELEC, fechaSelec)
+        outState.putSerializable(KEY_FECHA_INGRESO, fechaIngreso)
+        outState.putString(KEY_CONCEPTO_VIEJO, conceptoViejo)
+        montoViejo?.let { outState.putDouble(KEY_MONTO_VIEJO, it) }
+        outState.putSerializable(KEY_FECHA_VIEJA, fechaViejaAproximada)
+        outState.putBoolean(KEY_CARGADO, cargado)
+    }
+
+    private fun restaurar(state: Bundle) {
+        fechaSelec = state.getSerializable(KEY_FECHA_SELEC) as Date?
+        fechaIngreso = state.getSerializable(KEY_FECHA_INGRESO) as Date? ?: fechaIngreso
+        conceptoViejo = state.getString(KEY_CONCEPTO_VIEJO)
+        montoViejo = if (state.containsKey(KEY_MONTO_VIEJO)) state.getDouble(KEY_MONTO_VIEJO) else null
+        fechaViejaAproximada = state.getSerializable(KEY_FECHA_VIEJA) as Date?
+        cargado = state.getBoolean(KEY_CARGADO)
+    }
+
+    private fun mostrarEstado(estado: GuardadoViewModel.Estado) {
+        when (estado.tipo) {
+            GuardadoViewModel.Tipo.ERROR -> {
+                Toast.makeText(context, estado.mensaje, Toast.LENGTH_SHORT).show()
+                guardado.errorMostrado()
+                if (idItem == null) dismiss()
+            }
+            GuardadoViewModel.Tipo.COMPLETADO -> finalizar(estado.mensaje)
+            else -> {}
+        }
+    }
+
+    private fun finalizar(mensaje: String?) {
+        val activity = requireActivity()
+        mensaje?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+        activity.supportFragmentManager.setFragmentResult(RESULTADO_GUARDADO, Bundle())
+
+        // Sin mensaje: el ítem se guardó pero falló el contador, solo se cierra
+        if (mensaje != null && idItem == null && twoPane) {
+            activity.finish()
+            activity.startActivity(Intent(activity, ListaPendientesListActivity::class.java))
+            activity.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+        } else {
+            dismiss()
+        }
     }
 
     private fun validarLista() {
@@ -72,11 +133,12 @@ class CrearEditarItemDialog(private val adapter: ItemListPendienteAdapter, priva
             return
         }
         val montoDouble: Double = monto.toDouble()
-        if (guardar) guardarItem(concepto, montoDouble) else actualizarItem(concepto, montoDouble)
+        if (idItem == null) guardarItem(concepto, montoDouble) else actualizarItem(concepto, montoDouble)
     }
 
 
     private fun guardarItem(concepto: String, monto: Double) {
+        if (!guardado.iniciar()) return
         Toast.makeText(context, "Guardando...", Toast.LENGTH_SHORT).show()
 
         val docData: MutableMap<String, Any?> = HashMap()
@@ -85,104 +147,115 @@ class CrearEditarItemDialog(private val adapter: ItemListPendienteAdapter, priva
         docData[Constants.BD_FECHA_APROXIMADA] = fechaSelec
         docData[Constants.BD_FECHA_INGRESO] = fechaIngreso
 
-        db.collection(Constants.BD_LISTA_GASTOS).document(user!!.uid).collection(idLista)
+        val estadoGuardado = guardado
+        val mensajeExito = getString(R.string.process_succes)
+        val mensajeError = getString(R.string.error_cargar_data)
+        val usuario = db.collection(Constants.BD_LISTA_GASTOS).document(Auth.uidCurrentUser())
+        val lista = idLista
+
+        usuario.collection(lista)
                 .add(docData)
-                .addOnSuccessListener { document ->
+                .addOnSuccessListener {
                     Log.d(Constraints.TAG, "DocumentSnapshot written succesfully")
-                    val item = ItemGastosConstructor()
-                    item.idListItem = document.id
-                    item.concepto = concepto
-                    item.montoAproximado = monto
-                    item.fechaAproximada = fechaSelec
-                    item.fechaIngreso = fechaIngreso
-                    items.add(item)
-                    adapter.updateList(items)
-                    actualizarCantidadItems()
+                    usuario.collection(Constants.BD_TODAS_LISTAS).document(lista)
+                            .update(Constants.BD_CANTIDAD_ITEMS, FieldValue.increment(1))
+                            .addOnSuccessListener {
+                                Log.d(Constraints.TAG, "DocumentSnapshot successfully updated!")
+                                estadoGuardado.completar(mensajeExito)
+                            }
+                            .addOnFailureListener { estadoGuardado.completar() }
                 }
                 .addOnFailureListener { e ->
                     Log.w(Constraints.TAG, "Error adding document", e)
-                    Toast.makeText(context, getString(R.string.error_cargar_data), Toast.LENGTH_SHORT).show()
-                    dialog?.dismiss()
+                    estadoGuardado.fallar(mensajeError)
                 }
     }
 
-    private fun actualizarCantidadItems() {
-        db.collection(Constants.BD_LISTA_GASTOS).document(user!!.uid).collection(Constants.BD_TODAS_LISTAS).document(idLista)
-                .update(Constants.BD_CANTIDAD_ITEMS, items.size)
-                .addOnSuccessListener {
-                    Log.d(Constraints.TAG, "DocumentSnapshot successfully updated!")
-                    Toast.makeText(context, getString(R.string.process_succes), Toast.LENGTH_SHORT).show()
-                    if (twoPane) {
-                        requireActivity().finish()
-                        requireActivity().startActivity(Intent(context, ListaPendientesListActivity::class.java))
-                        requireActivity().overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
-                    } else {
-                        dialog?.dismiss()
-                    }
-
-                }.addOnFailureListener { dialog?.dismiss() }
-    }
-
     private fun cargarItem() {
-        db.collection(Constants.BD_LISTA_GASTOS).document(user!!.uid).collection(idLista).document(items[position!!].idItem).get().addOnCompleteListener { task ->
+        db.collection(Constants.BD_LISTA_GASTOS).document(Auth.uidCurrentUser()).collection(idLista).document(idItem!!).get().addOnCompleteListener { task ->
+            if (!isAdded || _binding == null) return@addOnCompleteListener
             if (task.isSuccessful) {
                 val document = task.result
                 if (document!!.exists()) {
-                    Log.d(Constraints.TAG, "DocumentSnapshot data: " + document.data)
+                    cargado = true
                     conceptoViejo = document.getString(Constants.BD_CONCEPTO)
                     binding.etConcepto.setText(conceptoViejo)
                     montoViejo = document.getDouble(Constants.BD_MONTO)
                     binding.etMonto.setText("$montoViejo")
                     fechaViejaAproximada = document.getDate(Constants.BD_FECHA_APROXIMADA)
-                    if (fechaViejaAproximada != null) {
-                        binding.textViewFechaAproximada.text = SimpleDateFormat("EEE d MMM yyyy", Locale.getDefault()).format(fechaViejaAproximada!!)
-                    }
+                    if (fechaSelec == null) fechaViejaAproximada?.let { mostrarFecha(it) }
                 }
             } else {
                 Log.d(Constraints.TAG, "get failed with ", task.exception)
                 Toast.makeText(context, getString(R.string.error_cargar_data), Toast.LENGTH_SHORT).show()
-                dialog?.dismiss()
+                dismiss()
             }
         }
     }
 
     private fun actualizarItem(concepto: String, monto: Double) {
+        if (!guardado.iniciar()) return
         Toast.makeText(context, "Actualizando...", Toast.LENGTH_SHORT).show()
 
         val item: MutableMap<String, Any> = HashMap()
 
         if (conceptoViejo != concepto) {
             item[Constants.BD_CONCEPTO] = concepto
-            items[position!!].concepto = concepto
         }
         if (monto != montoViejo) {
             item[Constants.BD_MONTO] = monto
-            items[position!!].montoAproximado = monto
         }
 
         if (fechaSelec != null) {
             if (fechaSelec != fechaViejaAproximada) {
                 item[Constants.BD_FECHA_APROXIMADA] = fechaSelec!!
-                items[position!!].fechaAproximada = fechaSelec!!
             }
         }
 
-        db.collection(Constants.BD_LISTA_GASTOS).document(user!!.uid).collection(idLista).document(items[position!!].idItem)
+        val estadoGuardado = guardado
+        val mensajeExito = getString(R.string.process_succes)
+        val mensajeError = getString(R.string.error_cargar_data)
+
+        db.collection(Constants.BD_LISTA_GASTOS).document(Auth.uidCurrentUser()).collection(idLista).document(idItem!!)
                 .update(item)
                 .addOnSuccessListener {
                     Log.d(Constraints.TAG, "DocumentSnapshot successfully updated!")
-                    Toast.makeText(context, getString(R.string.process_succes), Toast.LENGTH_SHORT).show()
-                    adapter.updateList(items)
-                    dialog?.dismiss()
+                    estadoGuardado.completar(mensajeExito)
                 }
                 .addOnFailureListener { e ->
-                    Log.w(Constraints.TAG, "Error updating document", e)
-                    Toast.makeText(context, getString(R.string.error_cargar_data), Toast.LENGTH_SHORT).show()
+                    Log.w(Constraints.TAG, "Error updating document: ${e.javaClass.simpleName}")
+                    estadoGuardado.fallar(mensajeError)
                 }
+    }
+
+    private fun mostrarFecha(fecha: Date) {
+        binding.textViewFechaAproximada.text = SimpleDateFormat("EEE d MMM yyyy", Locale.getDefault()).format(fecha)
     }
 
     override fun date(calendar: Calendar) {
         fechaSelec = calendar.time
-        binding.textViewFechaAproximada.text = SimpleDateFormat("EEE d MMM yyyy", Locale.getDefault()).format(fechaSelec!!)
+        mostrarFecha(calendar.time)
+    }
+
+    companion object {
+        const val RESULTADO_GUARDADO = "item_guardado"
+        private const val ARG_ID_LISTA = "id_lista"
+        private const val ARG_ID_ITEM = "id_item"
+        private const val ARG_TWO_PANE = "two_pane"
+        private const val KEY_FECHA_SELEC = "fecha_selec"
+        private const val KEY_FECHA_INGRESO = "fecha_ingreso"
+        private const val KEY_CONCEPTO_VIEJO = "concepto_viejo"
+        private const val KEY_MONTO_VIEJO = "monto_viejo"
+        private const val KEY_FECHA_VIEJA = "fecha_vieja"
+        private const val KEY_CARGADO = "cargado"
+
+        fun newInstance(idLista: String, idItem: String?, twoPane: Boolean) =
+                CrearEditarItemDialog().apply {
+                    arguments = Bundle().apply {
+                        putString(ARG_ID_LISTA, idLista)
+                        putString(ARG_ID_ITEM, idItem)
+                        putBoolean(ARG_TWO_PANE, twoPane)
+                    }
+                }
     }
 }

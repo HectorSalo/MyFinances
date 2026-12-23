@@ -2,7 +2,6 @@ package com.skysam.hchirinos.myfinances.homeModule.repositories
 
 import android.content.ContentValues
 import android.util.Log
-import androidx.constraintlayout.widget.Constraints
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
 import com.skysam.hchirinos.myfinances.common.MyFinancesApp
@@ -18,10 +17,14 @@ import java.util.*
  * Created by Hector Chirinos on 26/07/2021.
  */
 object HomeRepository {
-    private val calendar: Calendar = Calendar.getInstance()
-    private val month = calendar.get(Calendar.MONTH)
-    private val year = calendar.get(Calendar.YEAR)
-    private val valorCotizacion = SharedPreferencesBD.getCotizacion(MyFinancesApp.MyFinancesAppObject.getContext())
+    private fun getPeriodoActual(): Pair<Int, Int> {
+        val calendar = Calendar.getInstance()
+        return calendar[Calendar.YEAR] to calendar[Calendar.MONTH]
+    }
+
+    private fun getValorCotizacion(): Float {
+        return SharedPreferencesBD.getCotizacion(MyFinancesApp.MyFinancesAppObject.getContext())
+    }
 
     private fun getInstance(): FirebaseFirestore {
         return FirebaseFirestore.getInstance()
@@ -29,6 +32,7 @@ object HomeRepository {
 
     fun getIngresos(): Flow<Double> {
         return callbackFlow {
+            val (year, month) = getPeriodoActual()
             val request = getInstance()
                 .collection(Constants.BD_INGRESOS).document(Auth.uidCurrentUser()).collection("$year-$month")
                 .addSnapshotListener(MetadataChanges.INCLUDE) { value, error ->
@@ -37,12 +41,12 @@ object HomeRepository {
                         return@addSnapshotListener
                     }
 
+                    val valorCotizacion = getValorCotizacion()
                     var montototal = 0.0
                     var mesCobro: Int
                     var yearCobro: Int
 
                     for (document in value!!) {
-                        Log.d(Constraints.TAG, document.id + " => " + document.data)
                         val activo = document.getBoolean(Constants.BD_MES_ACTIVO)
                         if (activo == null || activo) {
                             val calendarCobro = Calendar.getInstance()
@@ -62,7 +66,7 @@ object HomeRepository {
                                         montototal = if (dolar) {
                                             montototal + montoDetal
                                         } else {
-                                            if (mesInicial <= 8) {
+                                            if (mesInicial <= 8 && year <= 2021) {
                                                 montototal + (montoDetal / 1000000) / valorCotizacion
                                             } else {
                                                 montototal + montoDetal / valorCotizacion
@@ -101,6 +105,7 @@ object HomeRepository {
 
     fun getGastos(): Flow<Double> {
         return callbackFlow {
+            val (year, month) = getPeriodoActual()
             val request = getInstance()
                 .collection(Constants.BD_GASTOS).document(Auth.uidCurrentUser()).collection("$year-$month")
                 .addSnapshotListener(MetadataChanges.INCLUDE) { value, error ->
@@ -109,13 +114,13 @@ object HomeRepository {
                         return@addSnapshotListener
                     }
 
+                    val valorCotizacion = getValorCotizacion()
                     var montototal = 0.0
                     var mesPago: Int
                     var yearPago: Int
                     for (document in value!!) {
                         val activo = document.getBoolean(Constants.BD_MES_ACTIVO)
                         if (activo == null || activo) {
-                            Log.d(Constraints.TAG, document.id + " => " + document.data)
                             val montoDetal = document.getDouble(Constants.BD_MONTO)!!
                             val dolar = document.getBoolean(Constants.BD_DOLAR)!!
                             val tipoFrecuencia = document.getString(Constants.BD_TIPO_FRECUENCIA)
@@ -165,52 +170,27 @@ object HomeRepository {
         }
     }
 
-    fun getAhorros(): Flow<Double> {
+    fun getAhorros(): Flow<Double> = getTotalAhorros(false)
+
+    fun getCapital(): Flow<Double> = getTotalAhorros(true)
+
+    fun getAhorrosSinClasificar(): Flow<Double> = getTotalAhorros(null)
+
+    private fun getTotalAhorros(capital: Boolean?): Flow<Double> {
         return callbackFlow {
+            val (year, month) = getPeriodoActual()
             val request = getInstance()
                 .collection(Constants.BD_AHORROS).document(Auth.uidCurrentUser()).collection("$year-$month")
-                .whereEqualTo(Constants.BD_CAPITAL, false)
                 .addSnapshotListener(MetadataChanges.INCLUDE) { value, error ->
                     if (error != null) {
                         Log.w(ContentValues.TAG, "Listen failed.", error)
                         return@addSnapshotListener
                     }
 
+                    val valorCotizacion = getValorCotizacion()
                     var montototal = 0.0
                     for (document in value!!) {
-                        val date = document.getDate(Constants.BD_FECHA_INGRESO)
-                        val calendar = Calendar.getInstance()
-                        calendar.time = date!!
-                        val montoDetal = document.getDouble(Constants.BD_MONTO)!!
-                        val dolar = document.getBoolean(Constants.BD_DOLAR)!!
-                        montototal += if (dolar) {
-                            montoDetal
-                        } else {
-                            montoDetal / valorCotizacion
-                        }
-                    }
-                    trySend(montototal)
-                }
-            awaitClose { request.remove() }
-        }
-    }
-
-    fun getCapital(): Flow<Double> {
-        return callbackFlow {
-            val request = getInstance()
-                .collection(Constants.BD_AHORROS).document(Auth.uidCurrentUser()).collection("$year-$month")
-                .whereEqualTo(Constants.BD_CAPITAL, true)
-                .addSnapshotListener(MetadataChanges.INCLUDE) { value, error ->
-                    if (error != null) {
-                        Log.w(ContentValues.TAG, "Listen failed.", error)
-                        return@addSnapshotListener
-                    }
-
-                    var montototal = 0.0
-                    for (document in value!!) {
-                        val date = document.getDate(Constants.BD_FECHA_INGRESO)
-                        val calendar = Calendar.getInstance()
-                        calendar.time = date!!
+                        if (document.get(Constants.BD_CAPITAL) as? Boolean != capital) continue
                         val montoDetal = document.getDouble(Constants.BD_MONTO)!!
                         val dolar = document.getBoolean(Constants.BD_DOLAR)!!
                         montototal += if (dolar) {
@@ -227,6 +207,7 @@ object HomeRepository {
 
     fun getPrestamos(): Flow<Double> {
         return callbackFlow {
+            val (year, month) = getPeriodoActual()
             val request = getInstance()
                 .collection(Constants.BD_PRESTAMOS).document(Auth.uidCurrentUser()).collection("$year-$month")
                 .addSnapshotListener(MetadataChanges.INCLUDE) { value, error ->
@@ -235,9 +216,9 @@ object HomeRepository {
                         return@addSnapshotListener
                     }
 
+                    val valorCotizacion = getValorCotizacion()
                     var montototal = 0.0
                     for (document in value!!) {
-                        Log.d(Constraints.TAG, document.id + " => " + document.data)
                         val montoDetal = document.getDouble(Constants.BD_MONTO)!!
                         val dolar = document.getBoolean(Constants.BD_DOLAR)!!
                         montototal = if (dolar) {
@@ -254,6 +235,7 @@ object HomeRepository {
 
     fun getDeudas(): Flow<Double> {
         return callbackFlow {
+            val (year, month) = getPeriodoActual()
             val request = getInstance()
                 .collection(Constants.BD_DEUDAS).document(Auth.uidCurrentUser()).collection("$year-$month")
                 .addSnapshotListener(MetadataChanges.INCLUDE) { value, error ->
@@ -262,9 +244,9 @@ object HomeRepository {
                         return@addSnapshotListener
                     }
 
+                    val valorCotizacion = getValorCotizacion()
                     var montototal = 0.0
                     for (document in value!!) {
-                        Log.d(Constraints.TAG, document.id + " => " + document.data)
                         val montoDetal = document.getDouble(Constants.BD_MONTO)!!
                         val dolar = document.getBoolean(Constants.BD_DOLAR)!!
                         montototal = if (dolar) {
@@ -281,6 +263,7 @@ object HomeRepository {
 
     fun getGastosNoFijos(): Flow<Double> {
         return callbackFlow {
+            val (year, month) = getPeriodoActual()
             val request = getInstance()
                 .collection(Constants.BD_GASTOS).document(Auth.uidCurrentUser()).collection("$year-$month")
                 .addSnapshotListener(MetadataChanges.INCLUDE) { value, error ->
@@ -289,11 +272,11 @@ object HomeRepository {
                         return@addSnapshotListener
                     }
 
+                    val valorCotizacion = getValorCotizacion()
                     var montototal = 0.0
                     for (document in value!!) {
                         val activo = document.getBoolean(Constants.BD_MES_ACTIVO)
                         if (activo == null || activo) {
-                            Log.d(Constraints.TAG, document.id + " => " + document.data)
                             val montoDetal = document.getDouble(Constants.BD_MONTO)!!
                             val dolar = document.getBoolean(Constants.BD_DOLAR)!!
                             val tipoFrecuencia = document.getString(Constants.BD_TIPO_FRECUENCIA)

@@ -3,6 +3,7 @@ package com.skysam.hchirinos.myfinances.ajustesModule.ui
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
@@ -10,7 +11,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.skysam.hchirinos.myfinances.R
 import com.skysam.hchirinos.myfinances.common.utils.Constants
 
-class PreferenceSettingsFragment : PreferenceFragmentCompat(), ValidarPinRespaldo {
+class PreferenceSettingsFragment : PreferenceFragmentCompat() {
 
     private lateinit var bloqueo: String
     private lateinit var listaBloqueo: ListPreference
@@ -48,24 +49,24 @@ class PreferenceSettingsFragment : PreferenceFragmentCompat(), ValidarPinRespald
             when (val bloqueoEscogido = newValue as String) {
                 Constants.PREFERENCE_SIN_BLOQUEO -> {
                     if (bloqueo != bloqueoEscogido) {
-                        val pinDialog = PinDialog(this, bloqueo, false)
+                        val pinDialog = PinDialog.newInstance(bloqueo, false)
                         pinDialog.show(requireActivity().supportFragmentManager, tag)
                     }
                 }
                 Constants.PREFERENCE_BLOQUEO_HUELLA -> {
                     if (bloqueo != bloqueoEscogido) {
                         if (bloqueo == Constants.PREFERENCE_BLOQUEO_PIN) {
-                            val huellaDialog = HuellaDialog(this, true)
+                            val huellaDialog = HuellaDialog.newInstance(true)
                             huellaDialog.show(requireActivity().supportFragmentManager, tag)
                         } else {
-                            val huellaDialog = HuellaDialog(this, false)
+                            val huellaDialog = HuellaDialog.newInstance(false)
                             huellaDialog.show(requireActivity().supportFragmentManager, tag)
                         }
                     }
                 }
                 Constants.PREFERENCE_BLOQUEO_PIN -> {
                     if (bloqueo != bloqueoEscogido) {
-                        val pinDialog = PinDialog(this, bloqueo, true)
+                        val pinDialog = PinDialog.newInstance(bloqueo, true)
                         pinDialog.show(requireActivity().supportFragmentManager, tag)
                     }
                 }
@@ -100,11 +101,19 @@ class PreferenceSettingsFragment : PreferenceFragmentCompat(), ValidarPinRespald
         }
     }
 
-    override fun changeTipoBloqueo(newBloqueo: String) {
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        requireActivity().supportFragmentManager.setFragmentResultListener(PinDialog.RESULTADO_BLOQUEO, viewLifecycleOwner) { _, result ->
+            val nuevoBloqueo = result.getString(PinDialog.CLAVE_BLOQUEO)
+            if (nuevoBloqueo != null) changeTipoBloqueo(nuevoBloqueo) else cancelDialog()
+        }
+    }
+
+    private fun changeTipoBloqueo(newBloqueo: String) {
         listaBloqueo.value = newBloqueo
     }
 
-    override fun cancelDialog() {
+    private fun cancelDialog() {
         listaBloqueo.value = bloqueo
     }
 }

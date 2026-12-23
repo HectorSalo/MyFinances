@@ -19,6 +19,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -27,6 +28,7 @@ import com.skysam.hchirinos.myfinances.R;
 import com.skysam.hchirinos.myfinances.common.model.firebase.Auth;
 import com.skysam.hchirinos.myfinances.common.utils.ClassesCommon;
 import com.skysam.hchirinos.myfinances.common.utils.Constants;
+import com.skysam.hchirinos.myfinances.common.utils.GuardadoViewModel;
 import com.skysam.hchirinos.myfinances.common.utils.OnClickDatePicker;
 
 import org.jetbrains.annotations.NotNull;
@@ -61,6 +63,7 @@ public class AgregarIngresoFragment extends Fragment implements OnClickDatePicke
     private int mesSelecInicial, mesSelecFinal, anualActual;
     private boolean fechaIncial;
     private Calendar calendarActual;
+    private GuardadoViewModel guardado;
 
     public AgregarIngresoFragment() {}
 
@@ -151,6 +154,68 @@ public class AgregarIngresoFragment extends Fragment implements OnClickDatePicke
         });
         ibFechaFinal = view.findViewById(R.id.imageButton_final);
         ibFechaFinal.setOnClickListener(view12 -> crearDialogFechaFinal());
+
+        if (savedInstanceState != null) restaurarFechas(savedInstanceState);
+        ClassesCommon.INSTANCE.restaurarSelectorFecha(requireActivity().getSupportFragmentManager(), this);
+
+        guardado = new ViewModelProvider(this).get(GuardadoViewModel.class);
+        guardado.getEstado().observe(getViewLifecycleOwner(), this::mostrarEstado);
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (calendarActual == null) return;
+        outState.putSerializable("fechaSelecInicial", fechaSelecInicial);
+        outState.putSerializable("fechaSelecFinal", fechaSelecFinal);
+        outState.putInt("mesSelecInicial", mesSelecInicial);
+        outState.putInt("mesSelecFinal", mesSelecFinal);
+        outState.putBoolean("fechaIncial", fechaIncial);
+        outState.putLong("calendarActual", calendarActual.getTimeInMillis());
+    }
+
+    private void restaurarFechas(Bundle estado) {
+        calendarActual.setTimeInMillis(estado.getLong("calendarActual"));
+        anualActual = calendarActual.get(Calendar.YEAR);
+        fechaSelecInicial = (Date) estado.getSerializable("fechaSelecInicial");
+        fechaSelecFinal = (Date) estado.getSerializable("fechaSelecFinal");
+        mesSelecInicial = estado.getInt("mesSelecInicial");
+        mesSelecFinal = estado.getInt("mesSelecFinal");
+        fechaIncial = estado.getBoolean("fechaIncial");
+        if (fechaSelecInicial != null) {
+            tvFechaInicio.setText(new SimpleDateFormat("EEE d MMM yyyy", Locale.getDefault()).format(fechaSelecInicial));
+        }
+        if (fechaSelecFinal != null) {
+            tvFechaFinal.setText(new SimpleDateFormat("EEE d MMM yyyy", Locale.getDefault()).format(fechaSelecFinal));
+        }
+    }
+
+    private void mostrarEstado(GuardadoViewModel.Estado estado) {
+        switch (estado.getTipo()) {
+            case GUARDANDO:
+                habilitarControles(false);
+                break;
+            case INACTIVO:
+                habilitarControles(true);
+                break;
+            case ERROR:
+                Toast.makeText(getContext(), estado.getMensaje(), Toast.LENGTH_SHORT).show();
+                guardado.errorMostrado();
+                break;
+            case COMPLETADO:
+                progressBar.setVisibility(View.GONE);
+                requireActivity().finish();
+                break;
+        }
+    }
+
+    private void habilitarControles(boolean habilitar) {
+        progressBar.setVisibility(habilitar ? View.GONE : View.VISIBLE);
+        etConceptoLayout.setEnabled(habilitar);
+        etMontoLayout.setEnabled(habilitar);
+        btnGuardar.setEnabled(habilitar);
+        ibFEchaInicial.setEnabled(habilitar);
+        ibFechaFinal.setEnabled(habilitar);
     }
 
 
@@ -164,10 +229,7 @@ public class AgregarIngresoFragment extends Fragment implements OnClickDatePicke
                     if (rbIngresoMes.isChecked()) {
                         etConceptoLayout.setError(null);
                         etMontoLayout.setError(null);
-                        progressBar.setVisibility(View.VISIBLE);
-                        etConceptoLayout.setEnabled(false);
-                        etMontoLayout.setEnabled(false);
-                        btnGuardar.setEnabled(false);
+                        if (!guardado.iniciar()) return;
                         fechaSelecInicial = calendarActual.getTime();
                         guardarDatosMes(concepto, monto, fechaSelecInicial);
                     } else {
@@ -175,12 +237,7 @@ public class AgregarIngresoFragment extends Fragment implements OnClickDatePicke
                             if (!fechaSelecInicial.after(fechaSelecFinal)) {
                                 etConceptoLayout.setError(null);
                                 etMontoLayout.setError(null);
-                                progressBar.setVisibility(View.VISIBLE);
-                                etConceptoLayout.setEnabled(false);
-                                etMontoLayout.setEnabled(false);
-                                btnGuardar.setEnabled(false);
-                                ibFEchaInicial.setEnabled(false);
-                                ibFechaFinal.setEnabled(false);
+                                if (!guardado.iniciar()) return;
                                 guardarDatosFijos(concepto, monto, fechaSelecInicial, fechaSelecFinal);
                             } else {
                                 Toast.makeText(getContext(), "La fecha inicial debe ser posterior a la final", Toast.LENGTH_SHORT).show();
@@ -242,19 +299,12 @@ public class AgregarIngresoFragment extends Fragment implements OnClickDatePicke
                     .addOnSuccessListener(aVoid -> {
                         Log.d(TAG, "DocumentSnapshot written succesfully");
                         if (finalJ == mesSelecFinal) {
-                            progressBar.setVisibility(View.GONE);
-                            requireActivity().finish();
+                            guardado.completar();
                         }
                     })
                     .addOnFailureListener(e -> {
                         Log.w(TAG, "Error adding document", e);
-                        Toast.makeText(getContext(), "Error al guardar en el mes " + (finalJ + 1) + ". Intente nuevamente", Toast.LENGTH_SHORT).show();
-                        progressBar.setVisibility(View.GONE);
-                        etConceptoLayout.setEnabled(true);
-                        etMontoLayout.setEnabled(true);
-                        btnGuardar.setEnabled(true);
-                        ibFEchaInicial.setEnabled(true);
-                        ibFechaFinal.setEnabled(true);
+                        guardado.fallar("Error al guardar en el mes " + (finalJ + 1) + ". Intente nuevamente");
                     });
         }
     }
@@ -266,6 +316,7 @@ public class AgregarIngresoFragment extends Fragment implements OnClickDatePicke
         dolar = !rbBs.isChecked();
 
         FirebaseFirestore db = FirebaseFirestore.getInstance();
+        String mensajeError = getString(R.string.error_guardar_data);
 
         Map<String, Object> docData = new HashMap<>();
         docData.put(Constants.BD_CONCEPTO, concepto);
@@ -282,18 +333,11 @@ public class AgregarIngresoFragment extends Fragment implements OnClickDatePicke
                 .set(docData)
                 .addOnSuccessListener(aVoid -> {
                     Log.d(TAG, "DocumentSnapshot written succesfully");
-                    progressBar.setVisibility(View.GONE);
-                    requireActivity().finish();
+                    guardado.completar();
                 })
                 .addOnFailureListener(e -> {
                     Log.w(TAG, "Error adding document", e);
-                    Toast.makeText(getContext(), getString(R.string.error_guardar_data), Toast.LENGTH_SHORT).show();
-                    progressBar.setVisibility(View.GONE);
-                    etConceptoLayout.setEnabled(true);
-                    etMontoLayout.setEnabled(true);
-                    btnGuardar.setEnabled(true);
-                    ibFEchaInicial.setEnabled(true);
-                    ibFechaFinal.setEnabled(true);
+                    guardado.fallar(mensajeError);
                 });
     }
 

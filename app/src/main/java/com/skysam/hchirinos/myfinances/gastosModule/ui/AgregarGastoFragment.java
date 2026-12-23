@@ -6,6 +6,7 @@ import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.constraintlayout.widget.Constraints;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.chip.ChipGroup;
 
@@ -31,6 +32,7 @@ import com.skysam.hchirinos.myfinances.R;
 import com.skysam.hchirinos.myfinances.common.model.firebase.Auth;
 import com.skysam.hchirinos.myfinances.common.utils.ClassesCommon;
 import com.skysam.hchirinos.myfinances.common.utils.Constants;
+import com.skysam.hchirinos.myfinances.common.utils.GuardadoViewModel;
 import com.skysam.hchirinos.myfinances.common.utils.OnClickDatePicker;
 import com.skysam.hchirinos.myfinances.common.utils.TipoPresupuesto;
 
@@ -71,6 +73,8 @@ public class AgregarGastoFragment extends Fragment implements OnClickDatePicker 
     private boolean itemListGastos;
     private boolean fechaIncial;
     private ChipGroup chipGroupTipoPresupuesto;
+    private GuardadoViewModel guardado;
+    private String mensajeExito, mensajeErrorGuardar;
 
     public AgregarGastoFragment() {
         // Required empty public constructor
@@ -168,6 +172,9 @@ public class AgregarGastoFragment extends Fragment implements OnClickDatePicker 
         ibFechaFinal = view.findViewById(R.id.imageButton_final);
         ibFechaFinal.setOnClickListener(view12 -> crearDialogFechaFinal());
 
+        if (savedInstanceState != null) restaurarFechas(savedInstanceState);
+        ClassesCommon.INSTANCE.restaurarSelectorFecha(requireActivity().getSupportFragmentManager(), this);
+
         chipGroupTipoPresupuesto = view.findViewById(R.id.chipGroup_tipo_presupuesto);
 
         if (getArguments() != null) {
@@ -181,15 +188,79 @@ public class AgregarGastoFragment extends Fragment implements OnClickDatePicker 
             linearLayoutFecha.setVisibility(View.GONE);
             linearLayoutFrecuencia.setVisibility(View.GONE);
             radioGroupFrecuencia.setVisibility(View.GONE);
-            rbGastoMes.setChecked(true);
-            etConcepto.setText(concepto);
-            etMonto.setText(String.valueOf(monto));
+            if (savedInstanceState == null) {
+                rbGastoMes.setChecked(true);
+                etConcepto.setText(concepto);
+                etMonto.setText(String.valueOf(monto));
+            }
 
             itemListGastos = true;
         } else {
             itemListGastos = false;
-            rbGastoFijo.setChecked(true);
+            if (savedInstanceState == null) rbGastoFijo.setChecked(true);
         }
+
+        guardado = new ViewModelProvider(this).get(GuardadoViewModel.class);
+        guardado.getEstado().observe(getViewLifecycleOwner(), this::mostrarEstado);
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (calendarActual == null) return;
+        outState.putSerializable("fechaSelecInicial", fechaSelecInicial);
+        outState.putSerializable("fechaSelecFinal", fechaSelecFinal);
+        outState.putInt("mesSelecInicial", mesSelecInicial);
+        outState.putInt("mesSelecFinal", mesSelecFinal);
+        outState.putBoolean("fechaIncial", fechaIncial);
+        outState.putLong("calendarActual", calendarActual.getTimeInMillis());
+    }
+
+    private void restaurarFechas(Bundle estado) {
+        calendarActual.setTimeInMillis(estado.getLong("calendarActual"));
+        anualActual = calendarActual.get(Calendar.YEAR);
+        fechaSelecInicial = (Date) estado.getSerializable("fechaSelecInicial");
+        fechaSelecFinal = (Date) estado.getSerializable("fechaSelecFinal");
+        mesSelecInicial = estado.getInt("mesSelecInicial");
+        mesSelecFinal = estado.getInt("mesSelecFinal");
+        fechaIncial = estado.getBoolean("fechaIncial");
+        if (fechaSelecInicial != null) {
+            tvFechaInicio.setText(new SimpleDateFormat("EEE d MMM yyyy", Locale.getDefault()).format(fechaSelecInicial));
+        }
+        if (fechaSelecFinal != null) {
+            tvFechaFinal.setText(new SimpleDateFormat("EEE d MMM yyyy", Locale.getDefault()).format(fechaSelecFinal));
+        }
+    }
+
+    private void mostrarEstado(GuardadoViewModel.Estado estado) {
+        switch (estado.getTipo()) {
+            case GUARDANDO:
+                habilitarControles(false);
+                break;
+            case INACTIVO:
+                habilitarControles(true);
+                break;
+            case ERROR:
+                Toast.makeText(getContext(), estado.getMensaje(), Toast.LENGTH_SHORT).show();
+                guardado.errorMostrado();
+                break;
+            case COMPLETADO:
+                if (estado.getMensaje() != null) {
+                    Toast.makeText(getContext(), estado.getMensaje(), Toast.LENGTH_SHORT).show();
+                }
+                progressBar.setVisibility(View.GONE);
+                requireActivity().finish();
+                break;
+        }
+    }
+
+    private void habilitarControles(boolean habilitar) {
+        progressBar.setVisibility(habilitar ? View.GONE : View.VISIBLE);
+        etConceptoLayout.setEnabled(habilitar);
+        etMontoLayout.setEnabled(habilitar);
+        btnGuardar.setEnabled(habilitar);
+        ibFechaInicial.setEnabled(habilitar);
+        ibFechaFinal.setEnabled(habilitar);
     }
 
 
@@ -225,7 +296,10 @@ public class AgregarGastoFragment extends Fragment implements OnClickDatePicker 
             fechaSelecInicial = calendarActual.getTime();
         } else {
             if (fechaSelecInicial != null && fechaSelecFinal!= null) {
-                fechaValida = true;
+                fechaValida = !fechaSelecInicial.after(fechaSelecFinal);
+                if (!fechaValida) {
+                    Toast.makeText(getContext(), "La fecha inicial debe ser anterior a la final", Toast.LENGTH_SHORT).show();
+                }
             } else {
                 fechaValida = false;
                 Toast.makeText(getContext(), "Debe seleccionar fecha de incio y final", Toast.LENGTH_SHORT).show();
@@ -233,12 +307,9 @@ public class AgregarGastoFragment extends Fragment implements OnClickDatePicker 
         }
 
         if (montovalido && conceptoValido && fechaValida) {
-            progressBar.setVisibility(View.VISIBLE);
-            etConceptoLayout.setEnabled(false);
-            etMontoLayout.setEnabled(false);
-            btnGuardar.setEnabled(false);
-            ibFechaInicial.setEnabled(false);
-            ibFechaFinal.setEnabled(false);
+            if (!guardado.iniciar()) return;
+            mensajeExito = getString(R.string.process_succes);
+            mensajeErrorGuardar = getString(R.string.error_guardar_data);
             if (rbGastoFijo.isChecked()) {
                 guardarDatosFijos(concepto);
             } else {
@@ -294,13 +365,7 @@ public class AgregarGastoFragment extends Fragment implements OnClickDatePicker 
                     })
                     .addOnFailureListener(e -> {
                         Log.w(TAG, "Error adding document", e);
-                        Toast.makeText(getContext(), "Error al guardar en el mes " + (finalJ + 1) + ". Intente nuevamente", Toast.LENGTH_SHORT).show();
-                        progressBar.setVisibility(View.GONE);
-                        etConceptoLayout.setEnabled(true);
-                        etMontoLayout.setEnabled(true);
-                        btnGuardar.setEnabled(true);
-                        ibFechaInicial.setEnabled(true);
-                        ibFechaFinal.setEnabled(true);
+                        guardado.fallar("Error al guardar en el mes " + (finalJ + 1) + ". Intente nuevamente");
                     });
         }
     }
@@ -335,19 +400,12 @@ public class AgregarGastoFragment extends Fragment implements OnClickDatePicker 
                         if (itemListGastos) {
                             borrarItemListGastos();
                         } else {
-                            progressBar.setVisibility(View.GONE);
-                            requireActivity().finish();
+                            guardado.completar();
                         }
                     })
                     .addOnFailureListener(e -> {
                         Log.w(TAG, "Error adding document", e);
-                        Toast.makeText(getContext(), "Error al guardar en el mes. Intente nuevamente", Toast.LENGTH_SHORT).show();
-                        progressBar.setVisibility(View.GONE);
-                        etConceptoLayout.setEnabled(true);
-                        etMontoLayout.setEnabled(true);
-                        btnGuardar.setEnabled(true);
-                        ibFechaInicial.setEnabled(true);
-                        ibFechaFinal.setEnabled(true);
+                        guardado.fallar("Error al guardar en el mes. Intente nuevamente");
                     });
 
     }
@@ -393,7 +451,7 @@ public class AgregarGastoFragment extends Fragment implements OnClickDatePicker 
                 })
                 .addOnFailureListener(e -> {
                     Log.w("Delete", "Error deleting document", e);
-                    Toast.makeText(getContext(), "Error al borrar el item. Intente nuevamente.", Toast.LENGTH_SHORT).show();
+                    guardado.fallar("Error al borrar el item. Intente nuevamente.");
                 });
     }
 
@@ -405,13 +463,15 @@ public class AgregarGastoFragment extends Fragment implements OnClickDatePicker 
                 .addOnSuccessListener(aVoid -> {
                     Log.d(Constraints.TAG, "DocumentSnapshot successfully updated!");
                     finalizarProceso();
+                })
+                .addOnFailureListener(e -> {
+                    Log.w(Constraints.TAG, "Error updating document: " + e.getClass().getSimpleName());
+                    guardado.fallar(mensajeErrorGuardar);
                 });
     }
 
     private void finalizarProceso() {
-        Toast.makeText(getContext(), getString(R.string.process_succes), Toast.LENGTH_SHORT).show();
-        progressBar.setVisibility(View.GONE);
-        requireActivity().finish();
+        guardado.completar(mensajeExito);
     }
 
     @Override

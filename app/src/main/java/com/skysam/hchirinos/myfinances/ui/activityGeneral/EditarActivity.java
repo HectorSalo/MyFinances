@@ -1,5 +1,6 @@
 package com.skysam.hchirinos.myfinances.ui.activityGeneral;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
@@ -8,6 +9,7 @@ import android.os.Bundle;
 import android.view.MenuItem;
 
 import com.skysam.hchirinos.myfinances.R;
+import com.skysam.hchirinos.myfinances.common.utils.InsetsUtils;
 import com.skysam.hchirinos.myfinances.gastosModule.ui.EditarGastoFragment;
 import com.skysam.hchirinos.myfinances.ingresosModule.ui.EditarIngresoFragment;
 
@@ -15,13 +17,25 @@ import java.util.Objects;
 
 public class EditarActivity extends AppCompatActivity {
 
+    private AlertDialog dialogoSalir;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_editar);
+        InsetsUtils.aplicar(this, null, true);
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
         Objects.requireNonNull(getSupportActionBar()).setDisplayHomeAsUpEnabled(true);
+
+        OnBackPressedCallback callback = new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                confirmarSalir();
+            }
+        };
+
+        getOnBackPressedDispatcher().addCallback(this, callback);
 
         EditarIngresoFragment editarIngresoFragment = new EditarIngresoFragment();
         EditarGastoFragment editarGastoFragment = new EditarGastoFragment();
@@ -43,13 +57,13 @@ public class EditarActivity extends AppCompatActivity {
         switch (fragment) {
             case 0:
                 editarIngresoFragment.setArguments(bundleFragment);
-                getSupportFragmentManager().beginTransaction().add(R.id.editar_container_fragment, editarIngresoFragment).commit();
+                if (savedInstanceState == null) getSupportFragmentManager().beginTransaction().add(R.id.editar_container_fragment, editarIngresoFragment).commit();
                 getSupportActionBar().setTitle("Editar Ingreso");
                 break;
 
             case 1:
                 editarGastoFragment.setArguments(bundleFragment);
-                getSupportFragmentManager().beginTransaction().add(R.id.editar_container_fragment, editarGastoFragment).commit();
+                if (savedInstanceState == null) getSupportFragmentManager().beginTransaction().add(R.id.editar_container_fragment, editarGastoFragment).commit();
                 getSupportActionBar().setTitle("Editar Gasto");
                 break;
             default:
@@ -59,10 +73,11 @@ public class EditarActivity extends AppCompatActivity {
 
 
     private void confirmarSalir() {
+        if (dialogoSalir != null && dialogoSalir.isShowing()) return;
         final AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setTitle("¿Desea salir?");
         builder.setMessage("Se perderá la información no almacenada.");
-        builder.setPositiveButton("Salir", new DialogInterface.OnClickListener() {
+        dialogoSalir = builder.setPositiveButton("Salir", new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
                 finish();
@@ -79,14 +94,17 @@ public class EditarActivity extends AppCompatActivity {
     public boolean onOptionsItemSelected(MenuItem item) {
         // Respond to the action bar's Up/Home button
         if (item.getItemId() == android.R.id.home) {
-            onBackPressed();
+            confirmarSalir();
             return true;
         }
         return super.onOptionsItemSelected(item);
     }
 
     @Override
-    public void onBackPressed() {
-        confirmarSalir();
+    protected void onDestroy() {
+        if (dialogoSalir != null) {
+            dialogoSalir.dismiss();
+        }
+        super.onDestroy();
     }
 }

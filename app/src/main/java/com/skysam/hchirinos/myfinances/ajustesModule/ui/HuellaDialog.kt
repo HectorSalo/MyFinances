@@ -17,12 +17,24 @@ import com.skysam.hchirinos.myfinances.common.model.firebase.Auth
 import com.skysam.hchirinos.myfinances.common.utils.Constants
 import com.skysam.hchirinos.myfinances.databinding.DialogHuellaSettingsBinding
 
-class HuellaDialog(private val validarPinRespaldo: ValidarPinRespaldo, var fromPin: Boolean): DialogFragment() {
+class HuellaDialog: DialogFragment() {
     private  var _binding: DialogHuellaSettingsBinding? = null
     private val binding get() = _binding!!
     private lateinit var buttonPositive: Button
     private lateinit var buttonNegative: Button
+    private var fromPin: Boolean = false
     private var isCreatePinBackup: Boolean = false
+    private var guardado: Boolean = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        fromPin = savedInstanceState?.getBoolean(KEY_FROM_PIN)
+                ?: requireArguments().getBoolean(ARG_FROM_PIN)
+        isCreatePinBackup = savedInstanceState?.getBoolean(KEY_CREATE_PIN_BACKUP) ?: false
+        guardado = savedInstanceState?.getBoolean(KEY_GUARDADO) ?: false
+        if (guardado) dismissAllowingStateLoss()
+    }
+
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         _binding = DialogHuellaSettingsBinding.inflate(layoutInflater)
 
@@ -74,8 +86,18 @@ class HuellaDialog(private val validarPinRespaldo: ValidarPinRespaldo, var fromP
         buttonPositive = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
 
         buttonNegative.setOnClickListener {
-            validarPinRespaldo.cancelDialog()
+            enviarResultado(null)
             dismiss()
+        }
+
+        if (isCreatePinBackup) {
+            if (fromPin) {
+                layoutValidatePin()
+            } else {
+                layoutPinBackup()
+                // Ya validó el PIN actual y está creando el nuevo
+                if (requireArguments().getBoolean(ARG_FROM_PIN)) buttonPositive.text = getString(R.string.btn_guardar)
+            }
         }
 
         buttonPositive.setOnClickListener {
@@ -101,9 +123,22 @@ class HuellaDialog(private val validarPinRespaldo: ValidarPinRespaldo, var fromP
         return dialog
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_FROM_PIN, fromPin)
+        outState.putBoolean(KEY_CREATE_PIN_BACKUP, isCreatePinBackup)
+        outState.putBoolean(KEY_GUARDADO, guardado)
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    private fun enviarResultado(nuevoBloqueo: String?) {
+        val result = Bundle()
+        nuevoBloqueo?.let { result.putString(PinDialog.CLAVE_BLOQUEO, it) }
+        requireActivity().supportFragmentManager.setFragmentResult(PinDialog.RESULTADO_BLOQUEO, result)
     }
 
     private fun layoutPinBackup() {
@@ -138,6 +173,9 @@ class HuellaDialog(private val validarPinRespaldo: ValidarPinRespaldo, var fromP
         editor.putString(Constants.PREFERENCE_PIN_ALMACENADO, pin)
         editor.apply()
 
+        guardado = true
+        enviarResultado(Constants.PREFERENCE_BLOQUEO_HUELLA)
+
         buttonPositive.visibility = View.GONE
         buttonNegative.visibility = View.GONE
         binding.linearLayout.visibility = View.GONE
@@ -145,10 +183,9 @@ class HuellaDialog(private val validarPinRespaldo: ValidarPinRespaldo, var fromP
         binding.lottieAnimationView.setAnimation("huella_check.json")
         binding.lottieAnimationView.playAnimation()
         binding.tvInfoHuella.text = "Guardando..."
-        Handler(Looper.myLooper()!!).postDelayed({ binding.tvInfoHuella.text = "¡Listo!" }, 2500)
-        Handler(Looper.myLooper()!!).postDelayed({
-            validarPinRespaldo.changeTipoBloqueo(Constants.PREFERENCE_BLOQUEO_HUELLA)
-            dialog!!.dismiss() }, 4000)
+        Handler(Looper.getMainLooper()).postDelayed({ _binding?.tvInfoHuella?.text = "¡Listo!" }, 2500)
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (isAdded) dismissAllowingStateLoss() }, 4000)
     }
 
     private fun layoutValidatePin() {
@@ -180,6 +217,17 @@ class HuellaDialog(private val validarPinRespaldo: ValidarPinRespaldo, var fromP
             fromPin = false
         } else {
             binding.inputPin.error = getString(R.string.error_pin_code)
+        }
+    }
+
+    companion object {
+        private const val ARG_FROM_PIN = "arg_from_pin"
+        private const val KEY_FROM_PIN = "from_pin"
+        private const val KEY_CREATE_PIN_BACKUP = "create_pin_backup"
+        private const val KEY_GUARDADO = "guardado"
+
+        fun newInstance(fromPin: Boolean) = HuellaDialog().apply {
+            arguments = Bundle().apply { putBoolean(ARG_FROM_PIN, fromPin) }
         }
     }
 }

@@ -15,6 +15,10 @@ object SharedPreferencesBD {
         return sharedPreferences!!
     }
 
+    fun reiniciar() {
+        sharedPreferences = null
+    }
+
     fun getTipoBloqueo(context: Context): String {
         val bloqueo = getInstance(context).getString(Constants.PREFERENCE_TIPO_BLOQUEO, Constants.PREFERENCE_SIN_BLOQUEO)
         return bloqueo!!

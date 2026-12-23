@@ -106,8 +106,8 @@ class ItemListPendienteAdapter(private var items: ArrayList<ItemGastosConstructo
     }
 
     private fun editarItem(item: ItemGastosConstructor) {
-        val editarItemDialog = CrearEditarItemDialog(this, items[0].idListItem, false, items, items.indexOf(item), twoPane)
-        editarItemDialog.show(supportFragmentManager, items[0].idListItem)
+        val editarItemDialog = CrearEditarItemDialog.newInstance(item.idListItem, item.idItem, twoPane)
+        editarItemDialog.show(supportFragmentManager, item.idListItem)
     }
 
     private fun eliminarItem(item: ItemGastosConstructor) {

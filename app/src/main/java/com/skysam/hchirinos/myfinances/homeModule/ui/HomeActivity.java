@@ -1,5 +1,7 @@
 package com.skysam.hchirinos.myfinances.homeModule.ui;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.view.menu.MenuBuilder;
@@ -8,6 +10,7 @@ import androidx.navigation.NavController;
 import androidx.navigation.Navigation;
 import androidx.navigation.fragment.NavHostFragment;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -20,6 +23,7 @@ import android.os.Looper;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.widget.Toast;
 
 import com.google.android.material.bottomappbar.BottomAppBar;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -28,8 +32,10 @@ import com.google.android.material.navigation.NavigationView;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.skysam.hchirinos.myfinances.R;
+import com.skysam.hchirinos.myfinances.common.utils.InsetsUtils;
 import com.skysam.hchirinos.myfinances.bolsadecaracas.presentation.activity.BolsaDeCaracasActivity;
 import com.skysam.hchirinos.myfinances.common.utils.Constants;
+import com.skysam.hchirinos.myfinances.common.utils.NotificationPermission;
 import com.skysam.hchirinos.myfinances.graficosModule.ui.GraphicsActivity;
 import com.skysam.hchirinos.myfinances.ui.activityGeneral.CalculadoraActivity;
 import com.skysam.hchirinos.myfinances.ajustesModule.ui.SettingsActivity;
@@ -46,10 +52,18 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
     private NavController navController;
     private int agregar;
 
+    private final ActivityResultLauncher<String> solicitarNotificaciones =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (!granted) {
+                    Toast.makeText(this, R.string.notificaciones_permiso_rechazado, Toast.LENGTH_LONG).show();
+                }
+            });
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        InsetsUtils.aplicar(this);
 
         bottomAppBar = findViewById(R.id.bottomAppBar);
         setSupportActionBar(bottomAppBar);
@@ -90,6 +104,11 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
                     break;
             }
         });
+
+        if (NotificationPermission.INSTANCE.debeSolicitarse(this)) {
+            NotificationPermission.INSTANCE.marcarSolicitada(this);
+            solicitarNotificaciones.launch(Manifest.permission.POST_NOTIFICATIONS);
+        }
     }
 
 

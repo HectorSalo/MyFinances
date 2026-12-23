@@ -10,7 +10,12 @@ import com.skysam.hchirinos.myfinances.R
 import com.skysam.hchirinos.myfinances.databinding.DialogMoveNextYearBinding
 import com.skysam.hchirinos.myfinances.homeModule.presenter.HomePresenter
 
-class MoveToNextYearDialog(private val year: Int, private val homePresenter: HomePresenter): DialogFragment() {
+class MoveToNextYearDialog(private val year: Int = 0, private val homePresenter: HomePresenter? = null): DialogFragment() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (homePresenter == null) dismissAllowingStateLoss()
+    }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
 
@@ -31,7 +36,7 @@ class MoveToNextYearDialog(private val year: Int, private val homePresenter: Hom
             dialogMoveNextYearBinding.lottieAnimationView.visibility = View.VISIBLE
             buttonNegative.visibility = View.INVISIBLE
             buttonPositive.visibility = View.INVISIBLE
-            homePresenter.moveDataNextYear(year)
+            homePresenter?.moveDataNextYear(year)
         }
 
         return dialog

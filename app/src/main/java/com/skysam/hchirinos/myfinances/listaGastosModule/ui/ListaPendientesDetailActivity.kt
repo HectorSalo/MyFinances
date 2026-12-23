@@ -5,6 +5,7 @@ import androidx.appcompat.app.AppCompatActivity
 import android.view.MenuItem
 import androidx.activity.OnBackPressedCallback
 import com.skysam.hchirinos.myfinances.R
+import com.skysam.hchirinos.myfinances.common.utils.InsetsUtils
 
 
 class ListaPendientesDetailActivity : AppCompatActivity() {
@@ -14,6 +15,7 @@ class ListaPendientesDetailActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_listapendientes_detail)
+        InsetsUtils.aplicar(this)
         setSupportActionBar(findViewById(R.id.detail_toolbar))
 
         val callback = object : OnBackPressedCallback(true) {

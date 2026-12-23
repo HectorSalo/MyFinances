@@ -1,75 +1,54 @@
 package com.skysam.hchirinos.myfinances.listaGastosModule.ui
 
-import android.Manifest
-import android.app.Activity
 import android.app.Dialog
 import android.content.DialogInterface
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.provider.MediaStore
-import android.util.Log
 import android.view.View
 import android.widget.Toast
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.constraintlayout.widget.Constraints
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.DialogFragment
+import androidx.lifecycle.ViewModelProvider
 import com.bumptech.glide.Glide
-import com.google.firebase.firestore.FirebaseFirestore
 import com.skysam.hchirinos.myfinances.R
-import com.skysam.hchirinos.myfinances.common.model.constructores.ImagenesListasConstructor
-import com.skysam.hchirinos.myfinances.common.model.constructores.ListasConstructor
-import com.skysam.hchirinos.myfinances.common.model.firebase.Auth
 import com.skysam.hchirinos.myfinances.common.utils.ClassesCommon
-import com.skysam.hchirinos.myfinances.common.utils.Constants
+import com.skysam.hchirinos.myfinances.common.utils.GuardadoViewModel
 import com.skysam.hchirinos.myfinances.databinding.DialogCrearListaBinding
-import com.skysam.hchirinos.myfinances.listaGastosModule.presenter.CrearEditarListaPresenter
-import com.skysam.hchirinos.myfinances.listaGastosModule.presenter.CrearEditarListaPresenterClass
-import java.util.*
-import kotlin.collections.ArrayList
 
-class CrearEditarListaDialog(private val twoPane: Boolean, private val guardar: Boolean, private val lista: ArrayList<ListasConstructor>, private val position: Int?,
-                             private val adapter: ListasPendientesAdapter):
-        DialogFragment(), CrearEditarListaView, CrearEditarListaClick {
+class CrearEditarListaDialog : DialogFragment(), CrearEditarListaClick {
     private var _binding : DialogCrearListaBinding? = null
     private val binding get() = _binding!!
-    private val db = FirebaseFirestore.getInstance()
     private var dialog : AlertDialog? = null
-    private var imagenesListas: MutableList<ImagenesListasConstructor> = mutableListOf()
-    private lateinit var imagenesListasAdapter: ImagenesListasAdapter
-    private var crearEditarListaPresenter: CrearEditarListaPresenter = CrearEditarListaPresenterClass(this)
-    private var imagen: String? = null
-    private var imagenVieja: String? = null
-    private var uriLocal: String? = null
+    private lateinit var viewModel: CrearEditarListaViewModel
+
+    private val twoPane get() = requireArguments().getBoolean(ARG_TWO_PANE)
+    private val idLista get() = requireArguments().getString(ARG_ID_LISTA)
 
 
-    private val requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
-        if (isGranted) {
-            goGallery()
-        } else {
-            Toast.makeText(context, getString(R.string.txt_error_permiso_lectura), Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private val requestIntentLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            showImage(result.data!!)
-        }
+    private val pickImageLauncher = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) showImage(uri)
     }
 
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         _binding = DialogCrearListaBinding.inflate(layoutInflater)
 
-        crearEditarListaPresenter.getImages()
+        viewModel = ViewModelProvider(this)[CrearEditarListaViewModel::class.java]
+        val imagenOriginal = requireArguments().getString(ARG_IMAGEN)
+        viewModel.iniciar(
+                idLista,
+                imagenOriginal,
+                if (savedInstanceState != null) savedInstanceState.getString(KEY_IMAGEN) else imagenOriginal,
+                savedInstanceState?.getString(KEY_URI_LOCAL),
+                savedInstanceState != null
+        )
 
         var title = getString(R.string.btn_nueva_lista)
-        if (!guardar) {
-            binding.etNombre.setText(lista[position!!].nombreLista)
+        if (idLista != null) {
+            binding.etNombre.setText(requireArguments().getString(ARG_NOMBRE))
             title = getString(R.string.text_editar_lista)
         }
 
@@ -99,9 +78,63 @@ class CrearEditarListaDialog(private val twoPane: Boolean, private val guardar: 
             }
         }
 
-        binding.ibGaleria.setOnClickListener { requestPermission() }
+        binding.ibGaleria.setOnClickListener {
+            pickImageLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+
+        val uriLocal = viewModel.uriLocal
+        if (uriLocal != null && !mostrarVistaPrevia(Uri.parse(uriLocal))) viewModel.uriLocal = null
+
+        observar()
 
         return dialog as AlertDialog
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (::viewModel.isInitialized) {
+            outState.putString(KEY_IMAGEN, viewModel.imagen)
+            outState.putString(KEY_URI_LOCAL, viewModel.uriLocal)
+        }
+    }
+
+    private fun observar() {
+        viewModel.imagenes.observe(this) { imagenes ->
+            binding.rvImagenesListas.adapter = ImagenesListasAdapter(imagenes, requireContext(), this)
+
+            val original = viewModel.imagenVieja
+            if (viewModel.uriLocal == null && original != null && imagenes.none { it.photoUrl == original }) {
+                Glide.with(this).load(original)
+                        .error(R.drawable.ic_add_photo_96)
+                        .into(binding.ibGaleria)
+                if (viewModel.consumirGaleriaPendiente()) binding.rbGaleria.isChecked = true
+            }
+        }
+
+        viewModel.progreso.observe(this) { binding.pbSubirImagen.progress = it }
+
+        viewModel.estado.observe(this) { estado ->
+            when (estado.tipo) {
+                GuardadoViewModel.Tipo.GUARDANDO -> mostrarSubida(viewModel.subiendo)
+                GuardadoViewModel.Tipo.INACTIVO -> mostrarSubida(false)
+                GuardadoViewModel.Tipo.ERROR -> {
+                    mostrarSubida(false)
+                    Toast.makeText(context, estado.mensaje, Toast.LENGTH_SHORT).show()
+                    viewModel.errorMostrado()
+                    if (viewModel.cerrarTrasError) dismiss()
+                }
+                GuardadoViewModel.Tipo.COMPLETADO -> finalizar()
+            }
+        }
+    }
+
+    private fun mostrarSubida(subiendo: Boolean) {
+        val visibility = if (subiendo) View.VISIBLE else View.GONE
+        binding.tvSubirImagen.visibility = visibility
+        binding.pbSubirImagen.visibility = visibility
+        binding.etNombre.isEnabled = !subiendo
+        binding.ibGaleria.isClickable = !subiendo
+        isCancelable = !subiendo
     }
 
     private fun validarLista() {
@@ -112,203 +145,87 @@ class CrearEditarListaDialog(private val twoPane: Boolean, private val guardar: 
         }
 
         if (binding.rbGaleria.isChecked) {
-            if (uriLocal == null) {
+            if (viewModel.uriLocal == null) {
                 Toast.makeText(context, getString(R.string.error_sin_imagen_galeria), Toast.LENGTH_SHORT).show()
             } else {
-                crearEditarListaPresenter.uploadImage(Uri.parse(uriLocal))
-                binding.etNombre.isEnabled = false
-                binding.tvSubirImagen.visibility = View.VISIBLE
-                binding.pbSubirImagen.visibility = View.VISIBLE
-                binding.ibGaleria.isClickable = false
-                dialog!!.setCancelable(false)
+                viewModel.guardar(nombre, true)
             }
         } else {
-            if (guardar) guardarLista(nombre) else editarLista(nombre)
+            viewModel.guardar(nombre, false)
         }
     }
 
-    private fun guardarLista(nombre: String) {
-        Toast.makeText(context, "Guardando...", Toast.LENGTH_SHORT).show()
-        val calendar = Calendar.getInstance()
-        val fechaIngreso = calendar.time
+    private fun finalizar() {
+        val activity = requireActivity()
+        val nombre = viewModel.nombre
 
-        val docData: MutableMap<String, Any?> = HashMap()
-        docData[Constants.BD_NOMBRE] = nombre
-        docData[Constants.BD_CANTIDAD_ITEMS] = 0
-        docData[Constants.BD_FECHA_INGRESO] = fechaIngreso
-        docData[Constants.BD_IMAGEN] = imagen
-
-        db.collection(Constants.BD_LISTA_GASTOS).document(Auth.uidCurrentUser()).collection(Constants.BD_TODAS_LISTAS)
-                .add(docData)
-                .addOnSuccessListener { document ->
-                    val docId = document.id
-                    Log.d(Constraints.TAG, "DocumentSnapshot written succesfully")
-
-                    if (twoPane) {
-                        val itemNuevo: ListasConstructor?
-                        val fragment = ListaPendientesDetailFragment().apply {
-                            arguments = Bundle().apply {
-                                putString(ListaPendientesDetailFragment.ARG_ITEM_ID, docId)
-                                putString(ListaPendientesDetailFragment.ARG_ITEM_NOMBRE, nombre)
-                            }
-                        }
-                        activity?.supportFragmentManager
-                                ?.beginTransaction()
-                                ?.replace(R.id.listapendientes_detail_container, fragment)
-                                ?.commit()
-                        itemNuevo = ListasConstructor()
-                        itemNuevo.nombreLista = nombre
-                        itemNuevo.idLista = docId
-                        itemNuevo.cantidadItems = 0
-                        itemNuevo.imagen = imagen
-                        lista.add(itemNuevo)
-                        adapter.updateList(lista)
-                    } else {
-                        val intent = Intent(context, ListaPendientesDetailActivity::class.java).apply {
-                            putExtra(ListaPendientesDetailFragment.ARG_ITEM_ID, docId)
-                            putExtra(ListaPendientesDetailFragment.ARG_ITEM_NOMBRE, nombre)
-                            putExtra(ListaPendientesDetailFragment.ARG_ITEM_IMAGEN, imagen)
-                        }
-                        context?.startActivity(intent)
-                    }
-                    dialog?.dismiss()
-                }
-                .addOnFailureListener { e ->
-                    Log.w(Constraints.TAG, "Error adding document", e)
-                    Toast.makeText(context, getString(R.string.error_guardar_data), Toast.LENGTH_SHORT).show()
-                    dialog?.dismiss()
-                }
-    }
-
-    private fun editarLista(nombre: String) {
-        Toast.makeText(context, "Actualizando...", Toast.LENGTH_SHORT).show()
-
-        db.collection(Constants.BD_LISTA_GASTOS).document(Auth.uidCurrentUser()).collection(Constants.BD_TODAS_LISTAS).document(lista[position!!].idLista)
-                .update(Constants.BD_NOMBRE, nombre, Constants.BD_IMAGEN, imagen)
-                .addOnSuccessListener {
-                    if (!imagenVieja.equals(imagen)) {
-                        var x = 0
-                        for (j in 0 until imagenesListas.size) {
-                           if (imagenesListas[j].photoUrl.equals(imagenVieja)) {
-                               x += 1
-                           }
-                        }
-                        if (x == 0) deleteImageOld()
-                    }
-                    updateSuccess(nombre)
-                }
-                .addOnFailureListener {
-                    Toast.makeText(context, getString(R.string.error_guardar_data), Toast.LENGTH_SHORT).show()
-                }
-    }
-
-    private fun deleteImageOld() {
-        crearEditarListaPresenter.deleteOldImage(imagenVieja)
-    }
-
-    private fun updateSuccess(nombre: String) {
-        Toast.makeText(context, getString(R.string.process_succes), Toast.LENGTH_SHORT).show()
-        dialog?.dismiss()
-        lista[position!!].nombreLista = nombre
-        lista[position].imagen = imagen
-        adapter.updateList(lista)
-    }
-
-    override fun cargarImagenes(imagenes: MutableList<ImagenesListasConstructor>) {
-        imagenesListas.clear()
-        imagenesListas.addAll(imagenes)
-
-        if (!guardar) {
-            var isImgFromServer = false
-            imagenVieja = lista[position!!].imagen
-            imagen = lista[position].imagen
-            if (lista[position].imagen != null) {
-                for (j in 0 until imagenesListas.size) {
-                    imagenesListas[j].isImageSelected = imagenesListas[j].photoUrl.equals(lista[position].imagen)
-                    if (imagenesListas[j].photoUrl.equals(lista[position].imagen)) {
-                        isImgFromServer = true
+        if (idLista == null) {
+            val docId = viewModel.idCreado
+            if (twoPane) {
+                val fragment = ListaPendientesDetailFragment().apply {
+                    arguments = Bundle().apply {
+                        putString(ListaPendientesDetailFragment.ARG_ITEM_ID, docId)
+                        putString(ListaPendientesDetailFragment.ARG_ITEM_NOMBRE, nombre)
                     }
                 }
-                if (!isImgFromServer) {
-                    Glide.with(requireContext()).load(imagen)
-                            .error(R.drawable.ic_add_photo_96)
-                            .into(binding.ibGaleria)
-                    binding.rbGaleria.isChecked = true
+                activity.supportFragmentManager
+                        .beginTransaction()
+                        .replace(R.id.listapendientes_detail_container, fragment)
+                        .commit()
+            } else {
+                val intent = Intent(context, ListaPendientesDetailActivity::class.java).apply {
+                    putExtra(ListaPendientesDetailFragment.ARG_ITEM_ID, docId)
+                    putExtra(ListaPendientesDetailFragment.ARG_ITEM_NOMBRE, nombre)
+                    putExtra(ListaPendientesDetailFragment.ARG_ITEM_IMAGEN, viewModel.imagen)
                 }
+                startActivity(intent)
             }
-        }
-
-        imagenesListasAdapter = ImagenesListasAdapter(imagenesListas, requireContext(), this)
-        binding.rvImagenesListas.adapter = imagenesListasAdapter
-    }
-
-    override fun progressUploadImage(progress: Double) {
-        binding.pbSubirImagen.progress = progress.toInt()
-    }
-
-    override fun resultUploadImage(statusOk: Boolean, data: String) {
-        if (statusOk) {
-            imagen = data
-            val nombre = binding.etNombre.text.toString()
-            if (guardar) guardarLista(nombre) else editarLista(nombre)
         } else {
-            binding.tvSubirImagen.visibility = View.GONE
-            binding.pbSubirImagen.visibility = View.GONE
-            binding.ibGaleria.isClickable = true
-            binding.etNombre.isEnabled = true
-            Toast.makeText(context, data, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, getString(R.string.process_succes), Toast.LENGTH_SHORT).show()
         }
-    }
 
+        activity.supportFragmentManager.setFragmentResult(RESULTADO_GUARDADA, Bundle())
+        dismiss()
+    }
 
     override fun onImageClick(position: Int) {
-        imagen = imagenesListas[position].photoUrl
+        viewModel.imagen = viewModel.imagenes.value!![position].photoUrl
     }
 
-    private fun requestPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (checkPermission()) {
-                goGallery()
-                return
-            }
-            requestPermissionLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
-        } else {
-            requestPermissionOld()
-        }
+    private fun showImage(uri: Uri) {
+        if (mostrarVistaPrevia(uri)) viewModel.uriLocal = uri.toString()
     }
 
-    private fun checkPermission(): Boolean {
-        val result = ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.READ_EXTERNAL_STORAGE)
-        return result == PackageManager.PERMISSION_GRANTED
-    }
-
-    private fun requestPermissionOld() {
-        if (checkPermission()) {
-            goGallery()
-        } else {
-            Toast.makeText(context, getString(R.string.txt_error_permiso_lectura), Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun showImage(it: Intent) {
-        uriLocal = it.dataString
-        previewImage(uriLocal)
-    }
-
-    private fun previewImage(url: String?) {
+    private fun mostrarVistaPrevia(uri: Uri): Boolean {
         val sizeImagePreview = resources.getDimensionPixelSize(R.dimen.size_img_preview)
-        val bitmap = ClassesCommon.reduceBitmap(url, sizeImagePreview, sizeImagePreview)
+        val bitmap = ClassesCommon.reduceBitmap(uri.toString(), sizeImagePreview, sizeImagePreview)
 
-        if (bitmap != null) {
-            binding.ibGaleria.setImageBitmap(bitmap)
+        if (bitmap == null) {
+            Toast.makeText(context, getString(R.string.error_image_notfound), Toast.LENGTH_SHORT).show()
+            return false
         }
+
+        binding.ibGaleria.setImageBitmap(bitmap)
+        return true
     }
 
+    companion object {
+        const val RESULTADO_GUARDADA = "lista_guardada"
+        private const val ARG_TWO_PANE = "two_pane"
+        private const val ARG_ID_LISTA = "id_lista"
+        private const val ARG_NOMBRE = "nombre"
+        private const val ARG_IMAGEN = "imagen"
+        private const val KEY_IMAGEN = "imagen_seleccionada"
+        private const val KEY_URI_LOCAL = "uri_local"
 
-    private fun goGallery() {
-        val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
-        requestIntentLauncher.launch(intent)
+        fun newInstance(twoPane: Boolean, idLista: String?, nombre: String?, imagen: String?) =
+                CrearEditarListaDialog().apply {
+                    arguments = Bundle().apply {
+                        putBoolean(ARG_TWO_PANE, twoPane)
+                        putString(ARG_ID_LISTA, idLista)
+                        putString(ARG_NOMBRE, nombre)
+                        putString(ARG_IMAGEN, imagen)
+                    }
+                }
     }
-
-
 }
