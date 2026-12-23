@@ -23,8 +23,8 @@ android {
             resValue "bool", "eliminacion_cuenta_habilitada", "true"
         }
         release {
-            // Activar solo cuando la función eliminarCuenta esté desplegada (ver functions/README.md)
-            resValue "bool", "eliminacion_cuenta_habilitada", "false"
+            // Requiere la función eliminarCuenta desplegada (ver functions/README.md)
+            resValue "bool", "eliminacion_cuenta_habilitada", "true"
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

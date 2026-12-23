@@ -1,7 +1,10 @@
 # Eliminación de cuenta
 
 Función invocable `eliminarCuenta`: borra los perfiles Personal (`uid`) y Empresa (`uid_2`) y, solo si no queda
-ningún dato, la cuenta de Firebase Authentication. **No está desplegada.**
+ningún dato, la cuenta de Firebase Authentication.
+
+**Estado: activa en producción desde el 22/12/2026** (`datos-seguros-c80c0`, `us-central1`, Node.js 24). La app la usa en Debug
+y en Release: eliminar una cuenta desde cualquiera de las dos versiones borra datos reales.
 
 | Origen | Se elimina |
 |---|---|
@@ -27,12 +30,17 @@ npm --prefix functions ci
 firebase emulators:exec --config firebase.emulador.json --project demo-myfinances "cd functions && npm test"
 ```
 
-## Despliegue (pendiente de autorización)
+## Pendiente
+
+- Prueba completa en producción con una cuenta de prueba de correo y otra de Google.
+- Completar y publicar `web/eliminar-cuenta.html`, y declarar su URL en Play Console.
+
+## Volver a desplegar
 
 Proyecto `datos-seguros-c80c0`, región `us-central1`, Node.js 24, 2.ª generación. Requiere el plan Blaze.
 
-1. Comprobar qué funciones existen ya: `firebase functions:list --project datos-seguros-c80c0`. No debe haber otra llamada
-   `eliminarCuenta`.
+1. Comprobar qué funciones existen: `firebase functions:list --project datos-seguros-c80c0`. `eliminarCuenta` debe pertenecer al
+   codebase `eliminacion-cuenta`.
 2. Desde la raíz del repositorio:
 
    ```
@@ -40,10 +48,11 @@ Proyecto `datos-seguros-c80c0`, región `us-central1`, Node.js 24, 2.ª generaci
    firebase deploy --config firebase.json --only functions:eliminacion-cuenta:eliminarCuenta --project datos-seguros-c80c0
    ```
 
-   Si la CLI propone borrar alguna función, responder que no y detenerse. No usar `--force`.
-3. Probar con una cuenta creada para ello desde la versión Debug.
-4. Poner `eliminacion_cuenta_habilitada` en `"true"` para `release` en `app/build.gradle` y generar un AAB nuevo.
-5. Publicar `web/eliminar-cuenta.html` y declarar su URL en Play Console.
+   Si la CLI propone borrar alguna función, responder que no y detenerse. No usar `--force`. Si falla por
+   `Timeout after 10000`, repetir con la variable de entorno `FUNCTIONS_DISCOVERY_TIMEOUT=60`.
+3. Probar con una cuenta creada para ello, nunca con una real.
+
+Para ocultar la opción en la app sin retirar la función: `eliminacion_cuenta_habilitada` en `"false"` en `app/build.gradle`.
 
 Para retirarla: `firebase functions:delete eliminarCuenta --region us-central1 --project datos-seguros-c80c0`
 
